@@ -1,5 +1,7 @@
 # cflko Architecture and Language Design
 
+> 🌐 **English** | [한국어](design.ko.md)
+
 > **Document Status:** Pre-Implementation Architectural & Normative v0.1 Specification  
 > **Target Module:** `github.com/routis819/cflko` (Go)  
 > **Spec IR Schema Version:** `0.1.0`
