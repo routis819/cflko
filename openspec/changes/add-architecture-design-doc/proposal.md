@@ -2,35 +2,29 @@
 
 ## Why
 
-`cflko` currently outlines its high-level motivation, 4-stage human-in-the-loop workflow, and roadmap in `README.md`, but lacks an implementation-grade architectural and language design reference. Authoring a comprehensive, Mermaid-illustrated design document before writing Go code establishes unambiguous contracts for lexical boundaries, v0.1 Context-Free Grammar rules, deterministic diagnostics, Spec IR schema, and v0.2–v0.4 extension seams while staying trivially maintainable in Git and natively rendered on GitHub.
+`cflko` outlines its core motivation and 4-stage human-in-the-loop workflow in `README.md`, but requires an implementation-grade architectural and language specification before writing Go code. In particular, real-world engineering specifications often span multiple Markdown documents and require structured contract completeness guarantees before lowering to formal verification IR. Separating **per-file `cflko` Clause/Block AST parsing (`v0.1`)** from **multi-document `ContractPackage` unification & Contract Template evaluation (`v0.2`)** and **downstream Typed Spec IR serialization (`v0.3`) / Formal Emitters (`v0.4`)** prevents premature IR coupling while keeping `cflko` core minimal and reusable.
 
 ## What Changes
 
-- Author a unified English design document at `docs/design.md` (using Korean `cflko` contract examples consistent with `README.md`) covering both the end-to-end v0.1–v0.4 architecture and concrete v0.1 implementation specifications.
-- Embed eight inline, GitHub-compatible ```` ```mermaid ```` diagrams directly inside `docs/design.md` (paired with annotated line/token callout blocks where character-level precision is needed):
-  1. **4-Stage Workflow Pipeline** (`flowchart` / `sequenceDiagram`): Brainstorm → Formalize → Review & Approve → Verify & Build human/LLM workflow and trust boundaries.
-  2. **Layered System Architecture** (`flowchart` with `subgraph` layers): Container extractors → core lexer/checker/parser → typed Spec IR → capability-negotiated formal verification emitters across v0.1–v0.4.
-  3. **Island Extraction & `SourceSpan` Mapping** (`flowchart` + annotated host-to-island line/column offset block): Markdown ```` ```cflko ```` `FenceExtractor` mechanics (including CommonMark §4.5 backtick info-string guard and 0-island CLI handling), `SectionSlug` preservation, and coordinate translation back to host document positions.
-  4. **v0.1 Grammar & Token Structure** (`flowchart` + annotated Korean token boundary block): Backtick-delimited identifiers, `#` line comments, multiline `NL` continuation rules, Korean particle role tokens, canonical single-surface comparators/copulas, mandatory `만약 [ ... ],` conditional guards, RFC 2119 Korean modality endings, and the four core constructs (`용어 정의`, `초기 상태`, `규칙`, `불변식`).
-  5. **4-Pass Checker & Parse Uniqueness Flow** (`flowchart`): Multi-pass validation ordered cleanly as Pass 1 (lexical & forbidden-word lint, `CFL-E1xx`) → Pass 2 (restricted ending, modality & bracket lint, `CFL-E2xx`) → Pass 3 (block-recovering CFG parse-forest cardinality check `0` / `1` / `>=2`, `CFL-E3xx`) → Pass 4 (AST symbol resolution, type-directed enum variant resolution, type check & duplicate field update check, `CFL-E4xx`).
-  6. **Diagnostic Payload & LLM Self-Repair Loop** (`sequenceDiagram`): Structured JSON check output (`valid`, `diagnostics` with `file`, `span`, `rule_code`, `severity`, `message`, `hint`, `candidates`) and deterministic LLM self-repair loop.
-  7. **Typed Spec IR v0.1 Schema** (`classDiagram`): Backend-neutral JSON Spec IR entities (`SpecIR` with `init`, `TypeDecl`, `FieldDecl`, `RuleDecl` with `rule_kind` and atomic `actions[]`, `Action` `set`/`keep` union, `InvariantDecl`, `Expr`, `SourceSpan`) and AST-to-IR lowering.
-  8. **Extensions Roadmap (v0.3–v0.4)** (`flowchart` + capability matrix table): Multi-file module DAG / template slot validation and `Emitter` capability negotiation separating language capabilities (`state_enums`, `numeric_cmp`, `state_machine`, `invariants`, `modal_may`, `modal_should`, `unbounded_string`) from target backend output roles (`LeanEmitter`, `QuintEmitter`, `ContractTestEmitter`).
-- Define v0.1 implementation details in `docs/design.md`: target Go package layout, formal EBNF grammar, forbidden/vague qualifier lexicon, diagnostic code catalog, JSON Spec IR schema with complete lowering examples, and `cflko` CLI command surface.
-- Link `docs/design.md` from `README.md` so readers can navigate directly from the project overview to the full technical specification.
+- Author a unified English design document at `docs/design.md` (with authentic Korean `cflko` contract examples) establishing the v0.1–v0.4 layered architecture and normative v0.1 implementation blueprints.
+- Embed eight inline, GitHub-compatible ```` ```mermaid ```` diagrams directly inside `docs/design.md` (paired with byte-verified host-to-island coordinate and Korean token-segmentation callouts):
+  1. **4-Stage Workflow Pipeline** (`flowchart`): Brainstorm → Formalize (`cflko` AST & Template Check) → Review & Approve → Lower to Spec IR & Emitters.
+  2. **5-Layer System Architecture** (`flowchart`): Host container extractors → per-file `cflko` Clause/Block AST core (`v0.1`) → multi-document `ContractPackage` & Template Evaluator (`v0.2`) → canonical Typed Spec IR (`v0.3`) → capability-negotiated formal emitters (`v0.4`).
+  3. **Island Extraction & `SourceSpan` Mapping** (`flowchart` + byte-verified offset walkthrough): `FenceExtractor` mechanics (CommonMark §4.5 backtick guard, optional `ignore` / `slot=<name>` fence attributes, 0-island CLI handling, Unicode `SectionSlug`, and host coordinate translation).
+  4. **v0.1 Grammar & Reusable Clause AST Structure** (`flowchart` + annotated Korean token segmentation): Backtick identifiers, `#` comments with 3-rule contextual `NL` collapsing, signed `Int` literals, unquoted Hangul stem boundary scanning, canonical single-surface comparators/actions, `만약 [ ... ],` guards, RFC 2119 Korean modality table (`CFL-E205` single-action prohibition), and dual parser entrypoints (`ParseIsland` and clause-level `ParseDecls`/`ParseAssertions`/`ParseRules`).
+  5. **4-Pass Per-File Checker & `SymbolEnv`-Injected Type Checking** (`flowchart`): Pass 1 (`CFL-E1xx` lexical & forbidden words) → Pass 2 (`CFL-E2xx` modality, period, bracket & `MUST_NOT` chaining lint) → Pass 3 (`CFL-E3xx` block-recovering CFG parse uniqueness) → Pass 4 (`CFL-E4xx` `SymbolEnv`-parameterized symbol & type checker).
+  6. **Diagnostic Payload & LLM Self-Repair Loop** (`sequenceDiagram`): Deterministic `CheckReport` JSON (`valid`, `diagnostics`) driving automated LLM span repair.
+  7. **Multi-Document `ContractPackage` & Contract Template Evaluation (`v0.2`)** (`flowchart`): Unifying `1..N` Markdown files into a logical `ContractPackage` (intra-contract sharding) alongside cross-package `imports` (e.g., `glossary/v1`), evaluating slot conformance, scoped `SymbolEnv` bindings, total-initialization completeness (`CFL-E503`), and base-case `Init ⊨ Inv` evaluation (`CFL-E504`).
+  8. **Typed Spec IR Schema (`v0.3`) & Capability-Negotiated Emitters (`v0.4`)** (`classDiagram`): Lowering an evaluated `ContractPackage` (`template`, `source_files[]`, `init`, `rules` with `rule_kind` and `actions[]`, `invariants`) to canonical JSON Spec IR and negotiating language capabilities (`LeanEmitter`, `QuintEmitter`, `ContractTestEmitter`).
+- Synchronize `README.md` with the revised 4-milestone strategy (`v0.1` AST parser & JSON diagnostics → `v0.2` multi-document Contract Package & Template Evaluator → `v0.3` Typed Spec IR & parse-forest ambiguity candidates → `v0.4` formal emitters) and link `docs/design.md`.
 
 ## Capabilities
 
 ### New Capabilities
 
-None (`skip_specs: true` — this change introduces architectural and technical design documentation only, with no runtime behavior changes; system capabilities will be added when the v0.1 Go implementation is proposed).
-
-### Modified Capabilities
-
-None.
+None (`skip_specs: true` — architectural and normative design documentation only; runtime Go capabilities will follow in phased implementation changes).
 
 ## Impact
 
-- **Documentation**: Adds `docs/design.md` as a self-contained single-file reference with inline Mermaid diagrams (no external `.svg` assets or diagram compilation tools required); adds a documentation link in `README.md`.
-- **Code & Dependencies**: No Go source code, build artifacts, or external dependencies are introduced in this change.
-- **Downstream Planning**: Establishes the canonical grammar, diagnostic codes, Go package boundaries, and JSON Spec IR v0.1 schema that subsequent implementation changes will build against.
+- **Documentation**: Establishes `docs/design.md` and synchronized `README.md` as the authoritative baseline for phased GitHub implementation issues.
+- **Code & Dependencies**: No Go source code or external dependencies added in this documentation change.
