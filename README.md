@@ -1,5 +1,7 @@
 # cflko
 
+> 🌐 **English** | [한국어](README.ko.md)
+
 **cflko** is a specification language subset, linter, and parser that brings Context-Free Language (CFL) rigor to Korean technical specifications. It bridges the gap between human-readable Korean agreements and deterministic formal verification backends (such as Lean 4, Quint, or future contract-based verifiers).
 
 > **Core Idea:** Let humans and LLM agents brainstorm freely in natural language, formalize the agreed contract into **unambiguous cflko**, verify it deterministically, and compile it to a backend-neutral Spec IR.
