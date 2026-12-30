@@ -51,6 +51,14 @@
 - **Decision**: Segment clause-final predicates by matching the closed table of regular `하다`-verb and `이다/아니다`-copula modal/conditional/declarative suffixes and extracting the preceding Hangul stem as `ast.Symbol`.
 - **Rationale**: Sino-Korean `하다` verbs and `이다` copulas have zero irregular stem conjugations, enabling deterministic NLP-free stem extraction and unified `CFL-E201` diagnostics on declarative `~한다` endings (`변경한다`).
 
+### 5. Symmetric Nominal-Copula Inflections (`NOM_DECL`, `NOM_MOD_MAY`, `NOM_COND_NEG`) with `AfterValueExpr` Guard
+
+- **Decision**: Make `NOM_*` nominal-copula inflections 100% symmetric with `COP_*` attached copulas by adding `NOM_DECL` (`<Stem>(이|가) 아니다` and `value_expr`-preceded `<Stem>이다`), `NOM_MOD_MAY` (`<Stem>일 수 있다`), and `NOM_COND_NEG` (`<Stem>(이|가) 아니면`) alongside `NOM_COND_POS` (`<Stem>이면`, plus `value_expr`-preceded `<Stem>면`), prioritizing `NOM_*` before `V_*` whenever the immediately preceding token is an unattached `value_expr`.
+- **Rationale**:
+  1. Without `NOM_DECL` in both the lexer and `final_pred` EBNF, declarative comparisons like `` `timeout`은 30 이상이다. `` lex as `SYMBOL("이상이다")` and fall through to generic `CFL-E301` syntax errors instead of Pass 2 `CFL-E201` with grammatically valid nominal hints (`'이상이어야 한다'`).
+  2. In the `v0.1` EBNF, a standalone Hangul phrase immediately following a particle-less `value_expr` occurs *exclusively* in the `NOM_*` predicate slot. Scoping single-word `<Stem>이다` and `<Stem>면` to `AfterValueExpr` (and prioritizing `NOM_*` over `V_*` there) simultaneously prevents loanword nouns in headers/declarations (`라이다`, `화면`) from false suffix splits and prevents vowel-final `30 이하면` (`"이하" + "면"`) from colliding with `V_COND` `<Stem>하면` (`"이" + "하면"`).
+  3. Adding `NOM_MOD_MAY` ensures permissive numeric assertions inside pure assertion blocks (`30 이상일 수 있다.`) report `CFL-E202` symmetrically with `COP_MOD_MAY`.
+
 ## Risks / Trade-offs
 
 - **[Form header typos pass `v0.1` syntax check]** → Caught deterministically in `v0.2` `cflko/base` & Template Binding (`CFL-E502`) with edit-distance hints.
