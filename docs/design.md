@@ -4,14 +4,14 @@
 
 > **Document Status:** Pre-Implementation Architectural & Normative v0.1 Specification  
 > **Target Module:** `github.com/routis819/cflko` (Go)  
-> **Milestone Scope:** Normative `v0.1` Unbound Surface AST Core + Architectural Blueprints for `v0.2` Form Binding & Multi-Document Contract Templates, `v0.3` Spec IR (`0.1.0`), and `v0.4` Formal Emitters
+> **Milestone Scope:** Normative `v0.1` Unbound Surface AST Core + Architectural Blueprints for `v0.2` Form Binding & Multi-File Contract Templates, `v0.3` Spec IR (`0.1.0`), and `v0.4` Formal Emitters
 
-**cflko** is a Context-Free Language (CFL) subset, template-neutral Surface AST parser, and contract template evaluation toolchain for Korean technical specifications. Much as Lisp/Scheme separate the syntactic reader from special-form expansion—or as Elixir and Rhombus parse block/call structures into an **Unbound Surface AST** before binding `def` or domain forms—`cflko` parses Korean technical sentences into a deterministic **Unbound Surface AST** (`v0.1`), binds domain forms (`용어 정의`, `초기 상태`, `규칙`, `불변식`), types, and multi-document slots inside the **Contract Template Evaluator** (`v0.2`), lowers evaluated contracts into a canonical **Spec IR** (`v0.3`), and emits formal verification models or contract tests (`v0.4`).
+**cflko** is a Context-Free Language (CFL) subset, template-neutral Surface AST parser, and contract template evaluation toolchain for Korean technical specifications authored in dedicated `.cflko` source files. Much as Lisp/Scheme separate the syntactic reader from special-form expansion—or as Elixir and Rhombus parse block/call structures into an **Unbound Surface AST** before binding `def` or domain forms—`cflko` parses `.cflko` Korean clauses into a deterministic **Unbound Surface AST** (`v0.1`), binds domain forms (`용어 정의`, `초기 상태`, `규칙`, `불변식`), types, and multi-file shards inside the **Contract Template Evaluator** (`v0.2`), lowers evaluated contracts into a canonical **Spec IR** (`v0.3`), and emits formal verification models or contract tests (`v0.4`).
 
 This document serves two distinct engineering roles:
 
-1. **Normative v0.1 Implementation Blueprints (Sections 3–6, 9):** Defines exact host-to-island `SourceSpan` coordinate math, fence attributes (`ignore`, `slot`), UTF-8 lexical tokenization with backtick operand isolation, closed regular `하다`/copula inflectional suffix splitting over open `ast.Symbol` stems, formal template-neutral EBNF grammar (`BlockNode`, `DeclNode`, `ClauseNode`, `CondExpr`), deterministic JSON output schemas (`extract`, `ast`, `check`), and the `v0.1` 3-pass surface checker (`CFL-E0xx..E3xx`).
-2. **Architectural Extension Contracts (Sections 1–2, 7–8, 10):** Establishes the 4-stage human-in-the-loop trust model, `v0.2` Contract Template special-form/verb-valency binding, `SymbolEnv` type checking (`CFL-E4xx`), and multi-document `ContractPackage` evaluation (`state-machine/v1`, `glossary/v1`, `CFL-E5xx`), `v0.3` monomorphized JSON **Spec IR (`0.1.0`)** and orthogonal SPPF ambiguity repair, and `v0.4` capability-negotiated formal emitters with implicit frame conditions and `--check` drift verification.
+1. **Normative v0.1 Implementation Blueprints (Sections 3–6, 9):** Defines UTF-8 `.cflko` source validation and single-pass `SourceSpan` coordinate tracking (`CFL-E001`–`CFL-E002`), lexical tokenization with backtick operand isolation, closed regular `하다`/copula inflectional suffix splitting over open `ast.Symbol` stems, formal template-neutral EBNF grammar (`BlockNode`, `DeclNode`, `ClauseNode`, `CondExpr`), deterministic JSON output schemas (`ast`, `check`), and the `v0.1` 3-pass surface checker (`CFL-E0xx`–`CFL-E3xx`).
+2. **Architectural Extension Contracts (Sections 1–2, 7–8, 10):** Establishes the 4-stage human-in-the-loop trust model, `v0.2` Contract Template special-form/verb-valency binding, `SymbolEnv` type checking (`CFL-E4xx`), and multi-file `ContractPackage` evaluation (`contract.yaml`, `state-machine/v1`, `glossary/v1`, `CFL-E5xx`), `v0.3` monomorphized JSON **Spec IR (`0.1.0`)** and orthogonal SPPF ambiguity repair, and `v0.4` capability-negotiated formal emitters with implicit frame conditions and `--check` drift verification.
 
 ---
 
@@ -19,11 +19,11 @@ This document serves two distinct engineering roles:
 
 1. [Workflow and Trust Model](#1-workflow-and-trust-model)
 2. [Layered System Architecture](#2-layered-system-architecture)
-3. [Container Extraction and SourceSpan Mapping](#3-container-extraction-and-sourcespan-mapping)
+3. [Source Loading and UTF-8 SourceSpan Mapping](#3-source-loading-and-utf-8-sourcespan-mapping)
 4. [Lexical Model and Forbidden-Word Catalog](#4-lexical-model-and-forbidden-word-catalog)
 5. [Formal v0.1 Unbound Surface Grammar and Korean Modality](#5-formal-v01-unbound-surface-grammar-and-korean-modality)
 6. [Surface Checker Pipeline, Diagnostics, and Repair Loop](#6-surface-checker-pipeline-diagnostics-and-repair-loop)
-7. [Multi-Document Contract Packages, Form Binding, and Template Evaluation](#7-multi-document-contract-packages-form-binding-and-template-evaluation)
+7. [Multi-File Contract Packages, Form Binding, and Template Evaluation](#7-multi-file-contract-packages-form-binding-and-template-evaluation)
 8. [Typed Spec IR Schema and Lowering](#8-typed-spec-ir-schema-and-lowering)
 9. [Go Package Layout, CLI Specification, and Parse-Forest Extension](#9-go-package-layout-cli-specification-and-parse-forest-extension)
 10. [Formal Verification Emitters and Capability Negotiation](#10-formal-verification-emitters-and-capability-negotiation)
@@ -32,9 +32,9 @@ This document serves two distinct engineering roles:
 
 ## 1. Workflow and Trust Model
 
-Natural Korean prose excels at high-bandwidth domain exploration, yet regularly omits subjects, blurs boolean attachment scope, leaks operational context into section headings, and relies on subjective qualifiers (`적절히`, `빠르게`, `필요 시`). Direct authoring in formal languages such as Lean 4 or Quint eliminates ambiguity at the cost of excluding non-programmer domain reviewers.
+Natural Korean prose excels at high-bandwidth domain exploration, yet regularly omits subjects, blurs boolean attachment scope, leaks implicit assumptions into surrounding paragraphs or section headings, and relies on subjective qualifiers (`적절히`, `빠르게`, `필요 시`). Direct authoring in formal languages such as Lean 4 or Quint eliminates ambiguity at the cost of excluding non-programmer domain reviewers.
 
-`cflko` resolves this tension through a **4-stage human-in-the-loop pipeline** that separates creative LLM synthesis from deterministic AST/template verification and human sign-off.
+`cflko` resolves this tension through a **4-stage human-in-the-loop pipeline** that separates creative LLM synthesis and informal Markdown notes from deterministic `.cflko` AST/template verification and human sign-off.
 
 ### Diagram 1: 4-Stage Human-in-the-Loop Workflow and Trust Boundaries
 
@@ -42,18 +42,18 @@ Natural Korean prose excels at high-bandwidth domain exploration, yet regularly 
 flowchart TD
     subgraph HumanZone["Human Stakeholder Trust Zone"]
         S1["Stage 1: Brainstorm (Unconstrained Natural Korean)"]
-        S3{"Stage 3: Review and Approve (Auditable Korean Contract Package)"}
+        S3{"Stage 3: Review and Approve (Auditable Korean .cflko Contract)"}
     end
 
     subgraph CompilerZone["LLM Agent and Deterministic Compiler Zone"]
-        S2Draft["Stage 2a: LLM Drafts cflko Islands Across 1..N Docs"]
+        S2Draft["Stage 2a: LLM Drafts 1..N .cflko Files in ContractPackage"]
         S2Check{"Stage 2b: v0.1 Surface AST Check & v0.2 Template Form Eval"}
         S4IR["Stage 4a: Lower Evaluated Contract to Typed Spec IR (v0.3)"]
         S4Emit["Stage 4b: Capability-Checked Emitters (v0.4 Lean 4 / Quint / Tests)"]
     end
 
     S1 -->|"Domain goals and edge cases"| S2Draft
-    S2Draft -->|"Markdown doc or multi-file package"| S2Check
+    S2Draft -->|"Standalone .cflko file or multi-file package"| S2Check
     S2Check -->|"Structured JSON diagnostics (CFL-E0xx..E5xx)"| S2Draft
     S2Check -->|"Zero errors, unique AST, template satisfied"| S3
     S3 -->|"Reject specific clause ID (R1 / I1)"| S1
@@ -65,15 +65,15 @@ flowchart TD
 
 | Stage | Primary Actor | Input Artifact | Output Artifact | Trust & Determinism Guarantee |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Brainstorm** | Human + LLM Agent | Informal prompts, issue notes, edge-case questions | Natural Korean discussion prose | **Untrusted & Ambiguous:** Free-form prose outside ```` ```cflko ```` blocks (and blocks marked ```` ```cflko ignore ````) carries zero semantic authority. |
-| **2. Formalize** | LLM Agent + `cflko check` / `cflko eval` | Natural Korean agreement | Verified ```` ```cflko ```` blocks in `1..N` Markdown files | **Machine-Verified Syntax, Forms & Completeness:** Drafts iterate until `cflko check --format json` (`v0.1` syntax) and `cflko eval --format json` (`v0.2` template/types) return `valid: true`. |
-| **3. Review & Approve** | Human Reviewer | Verified Korean `cflko` contract + glossary diff | Signed-off contract package or clause rejection (`R1`, `I1`) | **Semantic Authority Gate:** Humans audit readable Korean clauses whose Surface AST and template form bindings are mathematically fixed. |
-| **4. Verify & Build** | `cflko ir` (`v0.3`) + Emitters (`v0.4`) | Approved `ContractPackage` | JSON **Spec IR** (`0.1.0`) and formal models | **Deterministic Lowering:** Identical package bytes always produce byte-identical Spec IR and fail loudly on unsupported backend capabilities. |
+| **1. Brainstorm** | Human + LLM Agent | Informal prompts, issue notes, companion `.md` rationale docs | Natural Korean discussion prose | **Untrusted & Ambiguous:** Free-form conversation and external `.md` prose carry zero compiler authority. |
+| **2. Formalize** | LLM Agent + `cflko check` / `cflko eval` | Natural Korean agreement | Verified `*.cflko` files (`1..N` shards + optional `contract.yaml`) | **Machine-Verified Syntax, Forms & Completeness:** Drafts iterate until `cflko check --format json` (`v0.1` syntax) and `cflko eval --format json` (`v0.2` template/types) return `valid: true`. |
+| **3. Review & Approve** | Human Reviewer | Verified Korean `.cflko` contract + glossary diff | Signed-off contract package or clause rejection (`R1`, `I1`) | **Semantic Authority Gate:** Humans audit readable Korean `.cflko` clauses whose Surface AST and template form bindings are mathematically fixed. |
+| **4. Verify & Build** | `cflko ir` (`v0.3`) + Emitters (`v0.4`) | Approved `ContractPackage` | JSON **Spec IR** (`0.1.0`) and formal models | **Deterministic Lowering:** Identical `.cflko` package bytes always produce byte-identical Spec IR and fail loudly on unsupported backend capabilities. |
 
 ### Core Trust Invariants
 
-1. **Prose Isolation & Explicit Slot Binding:** Surrounding Markdown narrative helps humans understand motivation, and `# ...` comments or ```` ```cflko ignore ```` counterexample blocks aid documentation, but only active ```` ```cflko ```` blocks and explicit Contract Template bindings enter the Surface AST, evaluator, and Spec IR.
-2. **Zero Silent Coercion:** The compiler never guesses missing subjects, operator precedence across mixed `그리고`/`또는` clauses, unknown template form names, uninitialized state fields, or undeclared state variants. Every violation produces an explicit `CFL-E*` diagnostic mapped to exact host file coordinates.
+1. **First-Class `.cflko` Source Artifacts:** Just as `.go`, `.cue`, or `.lean` files separate executable definitions from `.md` design prose, `cflko` compiles dedicated `.cflko` files (with `# ...` line comments for inline notes). Companion `.md` documents may explain background rationale or link to `.cflko` files, ensuring surrounding prose and Markdown headings can never leak implicit state into formal semantics.
+2. **Zero Silent Coercion:** The compiler never guesses missing subjects, operator precedence across mixed `그리고`/`또는` clauses, unknown template form names, uninitialized state fields, or undeclared state variants. Every violation produces an explicit `CFL-E*` diagnostic mapped to exact `.cflko` file coordinates.
 3. **Open Domain Forms Over a Closed Grammatical Spine:** `cflko` fixes Korean's logical delimiters, particles, and RFC 2119 modal suffixes once in `v0.1`, while delegating domain block names, declaration kinds, primitive types, and verb vocabularies to explicit `v0.2` Contract Templates.
 
 ---
@@ -82,43 +82,38 @@ flowchart TD
 
 If `v0.1` hardcoded domain keywords such as `용어 정의`, `초기 상태`, `규칙`, `불변식`, `상태`, `필드`, or `변경` directly into its lexer and CFG, adding a new Contract Template (for example, an API pre/postcondition template with `사전 조건:`, `사후 조건:`, `- 입력`, and `~반환해야 한다`) would require modifying the core Korean lexer and parser every time.
 
-`cflko` enforces the Open-Closed Principle across five decoupled layers: **Layer 2 (`v0.1`)** parses Korean clauses into a **template-neutral Unbound Surface AST** where form tags, type names, role subjects, and verb stems are unreserved `ast.Symbol` identifiers; **Layer 3 (`v0.2`)** unifies `1..N` documents into a `ContractPackage` and evaluates those symbols against a **Contract Template's form, valency, `SymbolEnv` type, and completeness rules**.
+`cflko` enforces the Open-Closed Principle across four clean layers aligned 1:1 with milestones `v0.1`–`v0.4`: **Layer 1 (`v0.1`)** parses `.cflko` files into a **template-neutral Unbound Surface AST** where form tags, type names, role subjects, and verb stems are unreserved `ast.Symbol` identifiers; **Layer 2 (`v0.2`)** unifies `1..N` `.cflko` shards into a `ContractPackage` and evaluates those symbols against a **Contract Template's form, valency, `SymbolEnv` type, and completeness rules**.
 
-### Diagram 2: v0.1–v0.4 5-Layer System Architecture
+### Diagram 2: v0.1–v0.4 4-Layer System Architecture
 
 ```mermaid
 flowchart TD
-    subgraph Layer1["Layer 1: Host Container Extractors (v0.1)"]
-        FE["FenceExtractor (Markdown cflko Fences, ignore/slot Attrs, SectionSlug)"]
-        OE["OrgExtractor (Future Host Container Adapter)"]
-    end
-
-    subgraph Layer2["Layer 2: Template-Neutral Unbound Surface AST Core (v0.1)"]
+    subgraph Layer1["Layer 1: Template-Neutral Unbound Surface AST Core (v0.1)"]
+        SRC["UTF-8 .cflko Source Loader & Direct SourceSpan Tracker (CFL-E0xx)"]
         LEX["Pass 1: UTF-8 Lexer, Inflectional Suffix Splitter & Forbidden-Word Lint"]
         MODL["Pass 2: RFC 2119 Modality, Declarative Catch & Delimiter Lint"]
         PAR["Pass 3: Template-Neutral CFG Parser (Block, Decl, SOV Clause, CondExpr)"]
         UAST["Unbound Surface AST Over ast.Symbol (cflko ast)"]
     end
 
-    subgraph Layer3["Layer 3: ContractPackage, Form Binder & Template Evaluator (v0.2)"]
-        PKG["ContractPackage Loader & Unifier (1..N Shards + glossary Imports DAG)"]
+    subgraph Layer2["Layer 2: ContractPackage, Form Binder & Template Evaluator (v0.2)"]
+        PKG["ContractPackage Loader & Unifier (contract.yaml, 1..N .cflko Shards, Imports DAG)"]
         FORM["Template Form & Verb-Valency Binder (state-machine/v1, glossary/v1)"]
         TYP["SymbolEnv Type Checker & Concrete Base-Case Evaluator (Init satisfies Inv)"]
     end
 
-    subgraph Layer4["Layer 4: Canonical Intermediate Representation (v0.3)"]
+    subgraph Layer3["Layer 3: Canonical Intermediate Representation (v0.3)"]
         IR["Typed Spec IR (JSON v0.1.0, Monomorphized Types, source_files[])"]
     end
 
-    subgraph Layer5["Layer 5: Capability-Negotiated Backends (v0.4)"]
+    subgraph Layer4["Layer 4: Capability-Negotiated Backends (v0.4)"]
         NEG["Capability Negotiator & SHA-256 Drift Verifier (--check)"]
         LEAN["LeanEmitter (inductive, Init, Step + Frame Cond, Theorems)"]
         QUINT["QuintEmitter (action init/step + Frame Cond, Invariants)"]
         TEST["ContractTestEmitter (Property and Runtime Checks)"]
     end
 
-    FE --> LEX
-    OE --> LEX
+    SRC --> LEX
     LEX --> MODL
     MODL --> PAR
     PAR --> UAST
@@ -134,38 +129,38 @@ flowchart TD
 
 ### Architectural Separation Principles
 
-- **Unbound Surface AST vs. Special-Form Binding (Layer 2 → Layer 3 Boundary):** We use the compiler term **Unbound Surface AST** (analogous to Elixir's Quoted AST or Rhombus's Shrubbery rather than Lisp's homoiconic `datum`). At Layer 2, `"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, and `"이상"` are plain `ast.Symbol` values occupying structurally delimited positions. Layer 3 binds them against the active Contract Template's vocabulary and builds the `SymbolEnv`.
-- **Why Operands Keep Backticks while Structural Tags Do Not:** In operand positions, unquoted Korean nouns create genuine morphological ambiguity before copula suffixes—for example, standard Korean **`길이면`** splits both as **`길` ("path", consonant-final) + `이면`** and as **`길이` ("length", vowel-final) + `면`**. Wrapping domain operands in backticks (`` `길`이면 `` vs. `` `길이`면 ``) eliminates operand boundary ambiguity completely, whereas block headers (`... :`), declaration tags (`- <tag> `name`:`), and regular `하다`-verb stems (`<stem> + 해야 한다`) are delimited by punctuation or closed inflectional endings with zero ambiguity.
-- **Physical File vs. Logical `ContractPackage` Decoupling (Layer 3):** Surface AST parsing runs statelessly per `.md` file (`v0.1`), while Template Evaluation runs over a `ContractPackage` unifying `1..N` sharded `.md` files (`v0.2`).
+- **Unbound Surface AST vs. Special-Form Binding (Layer 1 → Layer 2 Boundary):** We use the compiler term **Unbound Surface AST** (analogous to Elixir's Quoted AST or Rhombus's Shrubbery rather than Lisp's homoiconic `datum`). At Layer 1, `"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, and `"이상"` are plain `ast.Symbol` values occupying structurally delimited positions. Layer 2 binds them against the active Contract Template's vocabulary and builds the `SymbolEnv`.
+- **Why Operands Keep Backticks while Structural Tags Do Not:** In operand positions, unquoted Korean nouns create genuine morphological ambiguity before copula suffixes—for example, standard Korean **`길이면`** splits both as **`길` ("path", consonant-final) + `이면`** and as **`길이` ("length", vowel-final) + `면`**. Wrapping domain operands in backticks (`` `길`이면 `` vs. `` `길이`면 ``) eliminates operand boundary ambiguity completely, whereas block headers (`... :`), declaration tags (``- <tag> `name`:``), and regular `하다`-verb stems (`<stem> + 해야 한다`) are delimited by punctuation or closed inflectional endings with zero ambiguity.
+- **Physical `.cflko` File vs. Logical `ContractPackage` Decoupling (Layer 2):** Surface AST parsing runs statelessly per `.cflko` file (`v0.1`), while Template Evaluation runs over a `ContractPackage` unifying `1..N` sharded `.cflko` files (`v0.2`).
 
 ### Milestone Capability Progression (`v0.1`–`v0.4`)
 
 | Milestone | Primary Engineering Goal | Core Packages Delivered | CLI Surface Added |
 | :--- | :--- | :--- | :--- |
-| **v0.1** | **Unbound Surface AST Core & Surface Linter:** Extract ```` ```cflko ```` blocks, split regular `하다`/copula suffixes, flag forbidden words & non-modal endings (`CFL-E0xx..E3xx`), and emit Unbound Surface AST & JSON diagnostics. | `span`, `diag`, `extract`, `token`, `lexer`, `ast`, `parser`, `checker` | `cflko check`, `cflko ast`, `cflko extract`, `cflko version` |
-| **v0.2** | **Form Binding, `SymbolEnv` Type Checker & Multi-Doc Contract Templates:** Unify `1..N` package shards, resolve `glossary/v1` `imports`, bind `state-machine/v1` forms/verbs, run `SymbolEnv` type checks (`CFL-E4xx`), and verify total `init` & `Init ⊨ Inv` (`CFL-E5xx`). | `types`, `pkg`, `template`, `eval` | `cflko eval` (and package-aware `cflko check`) |
+| **v0.1** | **Unbound Surface AST Core & Surface Linter:** Validate UTF-8 `.cflko` source files, split regular `하다`/copula suffixes, flag forbidden words & non-modal endings (`CFL-E0xx`–`CFL-E3xx`), and emit Unbound Surface AST & JSON diagnostics. | `span`, `diag`, `token`, `lexer`, `ast`, `parser`, `checker` | `cflko check`, `cflko ast`, `cflko version` |
+| **v0.2** | **Form Binding, `SymbolEnv` Type Checker & Multi-File Contract Templates:** Unify `1..N` `.cflko` package shards via `contract.yaml`, resolve `glossary/v1` `imports`, bind `state-machine/v1` forms/verbs, run `SymbolEnv` type checks (`CFL-E4xx`), and verify total `init` & `Init ⊨ Inv` (`CFL-E5xx`). | `types`, `pkg`, `template`, `eval` | `cflko eval` (and package-aware `cflko check`) |
 | **v0.3** | **Typed Spec IR & Orthogonal SPPF Disambiguation:** Lower evaluated contracts (inlining imported `glossary/v1` types) into canonical JSON **Spec IR (`0.1.0`)**; optionally add SPPF chart ambiguity repair (`CFL-E302`). | `ir` (+ optional SPPF `ParseForest` in `parser`) | `cflko ir` |
 | **v0.4** | **Formal Emitters, Frame Conditions & Drift Check:** Negotiate capabilities (`CFL-E601`), enforce implicit frame preservation (`s'.f = s.f`), verify `SHA-256` drift (`--check`), and emit Lean 4 / Quint / contract tests. | `emit` (`lean4`, `quint`, `contracts`) | `cflko emit` |
 
 ---
 
-## 3. Container Extraction and SourceSpan Mapping
+## 3. Source Loading and UTF-8 SourceSpan Mapping
 
-> **Specification Tier:** Normative v0.1 Implementation Blueprint (`internal/span`, `internal/extract`)
+> **Specification Tier:** Normative v0.1 Implementation Blueprint (`internal/span`)
 
-Every diagnostic (`CFL-E*`, `CFL-W*`), Surface AST node, and downstream `SpecIR` node MUST report positions in its **originating host file's coordinate space**.
+Because `cflko` operates directly on dedicated `.cflko` source files rather than fenced blocks embedded inside Markdown containers, **every diagnostic (`CFL-E*`), Surface AST node, and downstream `SpecIR` node maps 1:1 to raw `.cflko` file coordinates** without any intermediate offset table or fence indentation stripping.
 
-### Normative Coordinate and Island Data Structures
+### Normative Coordinate Data Structures
 
-Positions use 1-based line numbers, 1-based Unicode code point (UTF-8 rune) columns, and 0-based UTF-8 byte offsets, following half-open `[Start, End)` span semantics:
+Positions use 1-based line numbers, 1-based Unicode code point (UTF-8 rune) columns, and 0-based UTF-8 byte offsets in the `.cflko` file, following half-open `[Start, End)` span semantics:
 
 ```go
 package span
 
 type Position struct {
-    Line   int `json:"line"`   // 1-based line number in host file (>= 1)
+    Line   int `json:"line"`   // 1-based line number in .cflko file (>= 1)
     Column int `json:"column"` // 1-based UTF-8 rune index on Line (>= 1)
-    Offset int `json:"offset"` // 0-based UTF-8 byte offset in host file (>= 0)
+    Offset int `json:"offset"` // 0-based UTF-8 byte offset in .cflko file (>= 0)
 }
 
 type SourceSpan struct {
@@ -175,127 +170,73 @@ type SourceSpan struct {
 }
 ```
 
-`Extractor` implementations emit normalized `Island` records equipped with a per-line `OffsetTable`, a Unicode-preserving `SectionSlug`, and parsed fence info-string attributes (`Slot` and `Ignore`):
+### `.cflko` UTF-8 Source Validation and Coordinate Tracking Rules (`v0.1`)
 
-```go
-package extract
+1. **UTF-8 Integrity, BOM Rejection & Control-Character Guard (`CFL-E001`):**
+   - Source files MUST be valid UTF-8 without a leading byte-order mark (`U+FEFF`, `0xEF 0xBB 0xBF`). Invalid UTF-8 byte sequences, leading UTF-8 BOMs, bare `\r` bytes not immediately followed by `\n`, and disallowed ASCII control bytes (`0x00`–`0x08`, `0x0B`–`0x0C`, `0x0E`–`0x1F`, `0x7F`) emit `CFL-E001` at the exact offending byte offset.
+   - Horizontal tab (`\t`, `0x09`), LF (`\n`, `0x0A`), and CRLF (`\r\n`, `0x0D 0x0A`) are permitted whitespace.
+2. **Zero-Copy CRLF-Aware Offset Preservation:**
+   - The scanner MUST NOT pre-normalize `\r\n` to `\n` in a mutated byte buffer prior to tokenization, because doing so would shift subsequent `Position.Offset` byte indices relative to the on-disk `.cflko` file.
+   - Instead, the cursor scans `src []byte` directly starting at `{Line: 1, Column: 1, Offset: 0}`:
+     - On `\n`, advance `Offset += 1`, `Line += 1`, `Column = 1`.
+     - On `\r\n`, emit a single logical line break while advancing `Offset += 2`, `Line += 1`, `Column = 1`.
+     - On any other decoded UTF-8 rune of byte width `w` (`1`–`4`), advance `Offset += w`, `Column += 1`.
+3. **Non-Empty Specification Invariant (`CFL-E002`):**
+   - A `.cflko` source file containing zero non-comment tokens (only whitespace and/or `# ...` comments) emits `CFL-E002`.
 
-import (
-    "github.com/routis819/cflko/internal/diag"
-    "github.com/routis819/cflko/internal/span"
-)
-
-type Island struct {
-    Index         int             `json:"index"`           // 0-based ordinal of this cflko block within File
-    SectionSlug   string          `json:"section_slug"`    // Unicode-preserving slug of nearest ATX heading (or "default")
-    Slot          string          `json:"slot,omitempty"`  // Optional fence slot=<name> attribute for v0.2 templates
-    Ignore        bool            `json:"ignore"`          // True when opening fence carries "ignore" attribute
-    FenceIndent   int             `json:"fence_indent"`    // CommonMark opening fence indentation (0..3 spaces)
-    LineHostBytes []int           `json:"line_host_bytes"` // Host byte offset where island line i begins
-    ColStripped   []int           `json:"col_stripped"`    // Leading spaces (0..FenceIndent) stripped on line i
-    Span          span.SourceSpan `json:"span"`            // Host span covering Body [first body byte, closing fence byte)
-    Body          string          `json:"body"`            // Extracted UTF-8 payload normalized to '\n' line endings
-}
-
-// ExtractReport is the deterministic JSON schema emitted by `cflko extract <path>`.
-type ExtractReport struct {
-    File    string   `json:"file"`
-    Islands []Island `json:"islands"` // Always non-null ([] when empty)
-}
-
-type Extractor interface {
-    Extract(filename string, src []byte) ([]Island, []diag.Diagnostic)
-}
-```
-
-### `FenceExtractor` State Machine Rules (v0.1)
-
-1. **Opening Fence Recognition, CommonMark §4.5 Guard & Info-String Attributes:**
-   - While in `Prose` state, a candidate opening fence line begins with `0..3` ASCII spaces followed by `fenceLen >= 3` identical fence characters (`fenceChar` ∈ {`` ` ``, `~`}) and an optional info string.
-   - **CommonMark §4.5 Constraint:** When `fenceChar` is `` ` ``, the info string MUST NOT contain any `` ` `` character (preventing prose lines starting with ```` ```cflko``` ```` inline code spans from opening fences).
-   - Let whitespace-delimited tokens of the trimmed info string be `[lang, attr_1, ..., attr_m]`:
-     - If `lang == "cflko"`, parse optional attributes (`ignore` sets `Island.Ignore = true`; `slot=<name>` with non-empty `[A-Za-z0-9_-]+` sets `Island.Slot`; any other attribute emits `CFL-E004`), enter `CaptureCflko`, record `FenceIndent` (`0..3`), and set `SectionSlug` from the most recent ATX heading (`# ...`).
-     - Otherwise (including empty info strings or ```` ````markdown ```` wrappers), enter `SkipForeignFence` so inner ```` ```cflko ```` examples of shorter fence length (`< fenceLen`) are skipped as literal text.
-2. **Unicode-Preserving `SectionSlug` Normalization:**
-   - Trim leading/trailing `#`, lowercase ASCII uppercase letters, retain all Unicode letters and digits (`unicode.IsLetter(r) || unicode.IsNumber(r)`, e.g., `## 상태 모델 및 계약` → `"상태-모델-및-계약"`), collapse whitespace/hyphen runs to a single `-`, strip other punctuation, and fall back to `"default"` if empty.
-3. **Body Capture, Closing Fence & Zero-Island Semantics:**
-   - Strip up to `FenceIndent` leading spaces (`ColStripped[i]`), normalize `\r\n` to `\n`, and record post-indent byte offsets in `LineHostBytes[i]`.
-   - Close `CaptureCflko` on `^[ ]{0,3}<fenceChar>{fenceLen,}[ \t]*$`; reaching `EOF` unclosed emits `CFL-E001`.
-   - Any active (`Ignore == false`) island containing zero non-comment tokens emits `CFL-E002`.
-   - When a host file contains **zero** active `cflko` islands, `cflko check` emits warning `CFL-W002` (exit `0` unless `--strict-warnings`), whereas single-file `cflko ast`, `cflko eval`, `cflko ir`, and `cflko emit` emit error `CFL-E002` (exit `1`).
-
-### Diagram 3: `FenceExtractor` Pipeline and `SourceSpan` Host-Coordinate Translation
+### Diagram 3: Direct `.cflko` UTF-8 Source Validation and `SourceSpan` Tracking
 
 ```mermaid
 flowchart LR
-    subgraph HostLayer["Host Document Space (Markdown)"]
-        MD["Host File (spec/worker.md)"]
-        FSM["FenceExtractor FSM (Prose / SkipForeign / CaptureCflko)"]
+    subgraph SourceLayer["Standalone .cflko Source File"]
+        FILE["Raw File Bytes (spec/worker.cflko)"]
+        VAL["UTF-8, BOM & Control-Byte Validator (internal/span)"]
     end
 
-    subgraph IslandLayer["Island-Local Compiler Space"]
-        ISL["Active Island (Body, SectionSlug, Slot, OffsetTable)"]
+    subgraph CompilerLayer["Single-Pass Coordinate & Compiler Pipeline"]
+        CUR["CRLF-Aware Cursor (Line, UTF-8 Rune Column, Byte Offset)"]
         CORE["Suffix-Splitting Lexer and Unbound Surface Parser"]
     end
 
-    subgraph OutputLayer["Host-Mapped Compiler Outputs"]
-        MAP["SpanMapper.ToHost (Line, Rune Column, UTF-8 Byte)"]
+    subgraph OutputLayer["1:1 File-Coordinate Outputs"]
         OUT["Diagnostics, Unbound Surface AST, and Spec IR Spans"]
     end
 
-    MD -->|"Raw UTF-8 bytes"| FSM
-    FSM -->|"Unclosed fence (E001) or bad attr (E004)"| OUT
-    FSM -->|"Active LF body + per-line offsets"| ISL
-    ISL --> CORE
-    CORE -->|"Local (relLine, relCol, lineByteDelta)"| MAP
-    ISL -->|"OffsetTable lookup"| MAP
-    MAP -->|"Exact host SourceSpan"| OUT
+    FILE -->|"Raw UTF-8 bytes"| VAL
+    VAL -->|"Invalid UTF-8 / BOM / control byte (E001)"| OUT
+    VAL -->|"Validated byte slice"| CUR
+    CUR -->|"Exact Position{Line, Column, Offset}"| CORE
+    CORE -->|"Empty file (E002) or 1:1 SourceSpan"| OUT
 ```
 
-### Host-Coordinate Translation Formulas
+### Annotated Line, Column, and Byte Offset Walkthrough (`spec/worker.cflko`)
 
-Given an island-local coordinate `(relLine, relCol, lineLocalByteDelta)` (`relLine >= 1`, `relCol >= 1` in UTF-8 runes, `lineLocalByteDelta >= 0` in UTF-8 bytes from start of `relLine`):
+Consider the canonical specification file `spec/worker.cflko` (`429` UTF-8 bytes total, `14` lines, LF line endings):
 
 ```text
-hostLine   = island.Span.Start.Line + (relLine - 1)
-hostColumn = island.ColStripped[relLine - 1] + relCol
-hostOffset = island.LineHostBytes[relLine - 1] + lineLocalByteDelta
+Line | Byte  | .cflko File Content (spec/worker.cflko)
+-----+-------+-------------------------------------------------------------------------
+L01  | 000   | 용어 정의:
+L02  | 015   | - 상태 `Status`: {`대기`, `실행중`, `중단됨`}
+L03  | 071   | - 필드 `timeout`: 자연수
+L04  | 101   | - 필드 `status`: `Status`
+L05  | 129   |
+L06  | 130   | 초기 상태:
+L07  | 145   | - `status`는 `대기`여야 한다.
+L08  | 182   | - `timeout`은 0이어야 한다.
+L09  | 216   |
+L10  | 217   | 규칙 R1:
+L11  | 228   | 만약 [`timeout`이 30을 초과하면], 시스템은 `status`를 `중단됨`으로 변경해야 한다.
+L12  | 334   |
+L13  | 335   | 불변식 I1:
+L14  | 349   | 만약 [`status`가 `중단됨`이면], `timeout`은 30을 초과해야 한다.
 ```
 
-### Annotated Line, Column, and Byte Offset Walkthrough
+Because Korean Hangul syllables occupy `3` UTF-8 bytes per `1` Unicode rune while ASCII characters occupy `1` byte per `1` rune, `Column` and `Offset` track distinct indices directly on `spec/worker.cflko`:
 
-Consider the canonical host file `spec/worker.md` (`538` UTF-8 bytes total, LF line endings, `FenceIndent = 0`):
-
-```text
-Host Line | Byte  | Island Line | Host File Content (spec/worker.md)
-----------+-------+-------------+-------------------------------------------------------------------------
-L01       | 000   | (prose)     | # Worker Timeout Specification
-L02       | 031   | (prose)     |
-L03       | 032   | (prose)     | Prose outside fenced cflko blocks is ignored by the extractor.
-L04       | 095   | (prose)     |
-L05       | 096   | (open)      | ```cflko
-L06       | 105   | relLine 01  | 용어 정의:
-L07       | 120   | relLine 02  | - 상태 `Status`: {`대기`, `실행중`, `중단됨`}
-L08       | 176   | relLine 03  | - 필드 `timeout`: 자연수
-L09       | 206   | relLine 04  | - 필드 `status`: `Status`
-L10       | 234   | relLine 05  |
-L11       | 235   | relLine 06  | 초기 상태:
-L12       | 250   | relLine 07  | - `status`는 `대기`여야 한다.
-L13       | 287   | relLine 08  | - `timeout`은 0이어야 한다.
-L14       | 321   | relLine 09  |
-L15       | 322   | relLine 10  | 규칙 R1:
-L16       | 333   | relLine 11  | 만약 [`timeout`이 30을 초과하면], 시스템은 `status`를 `중단됨`으로 변경해야 한다.
-L17       | 439   | relLine 12  |
-L18       | 440   | relLine 13  | 불변식 I1:
-L19       | 454   | relLine 14  | 만약 [`status`가 `중단됨`이면], `timeout`은 30을 초과해야 한다.
-L20       | 534   | (close)     | ```
-```
-
-Applying the translation formulas to `Island[0]` (`SectionSlug = "worker-timeout-specification"`, `Span.Start = {Line: 6, Column: 1, Offset: 105}`, `Span.End = {Line: 20, Column: 1, Offset: 534}`, `len(Body) == 429` bytes):
-
-1. **Enum variant `` `대기` `` (`relLine = 2`, host `L07`, `LineHostBytes[1] = 120`):** Prefix `"- 상태 `Status`: {"` (`16` runes, `20` bytes) → `Start = {Line: 7, Column: 17, Offset: 140}`, `End = {Line: 7, Column: 21, Offset: 148}`.
-2. **Token `` `timeout` `` in `규칙 R1` (`relLine = 11`, host `L16`, `LineHostBytes[10] = 333`):** Prefix `"만약 ["` (`4` runes, `8` bytes) → `Start = {Line: 16, Column: 5, Offset: 341}`, `End = {Line: 16, Column: 14, Offset: 350}`.
-3. **Token `` `중단됨` `` in `규칙 R1` (`relLine = 11`, host `L16`, `LineHostBytes[10] = 333`):** Prefix `"만약 [`timeout`이 30을 초과하면], 시스템은 `status`를 "` (`41` runes, `67` bytes) → `Start = {Line: 16, Column: 42, Offset: 400}`, `End = {Line: 16, Column: 47, Offset: 411}`.
+1. **Enum variant `` `대기` `` (`L02`, line start byte `15`):** Prefix ``"- 상태 `Status`: {"`` (`16` runes, `20` bytes) → `Start = {Line: 2, Column: 17, Offset: 35}`, `End = {Line: 2, Column: 21, Offset: 43}` (`8` bytes: `2` backticks + `2 × 3` Hangul bytes).
+2. **Token `` `timeout` `` in `규칙 R1` (`L11`, line start byte `228`):** Prefix `"만약 ["` (`4` runes, `8` bytes) → `Start = {Line: 11, Column: 5, Offset: 236}`, `End = {Line: 11, Column: 14, Offset: 245}`.
+3. **Token `` `중단됨` `` in `규칙 R1` (`L11`, line start byte `228`):** Prefix ``"만약 [`timeout`이 30을 초과하면], 시스템은 `status`를 "`` (`41` runes, `67` bytes) → `Start = {Line: 11, Column: 42, Offset: 295}`, `End = {Line: 11, Column: 47, Offset: 306}`.
 
 ---
 
@@ -309,11 +250,11 @@ Applying the translation formulas to `Island[0]` (`SectionSlug = "worker-timeout
 
 1. **Backtick Operand Identifier Isolation (`IDENT`):** Domain type names, field names, and enum variant operands MUST be enclosed in single-line ASCII backticks (`` `Status` ``, `` `timeout` ``, `` `중단됨` ``). Unterminated backticks emit `CFL-E101`; empty ```` `` ```` tokens emit `CFL-E102`.
 2. **Line Comments (`# ...`) and 3-Condition Newline (`NL`) Collapsing:**
-   - Outside backticks and string literals, `#` starts a comment to end-of-line (discarded before `\n`).
-   - `\n` emits `NL` **except** when suppressed under any of three conditions:
+   - Outside backticks and string literals, `#` starts a comment to end-of-line (discarded before `\n` or `\r\n`).
+   - A line break emits `NL` **except** when suppressed under any of three conditions:
      1. Current `{...}` or `[...]` nesting depth is `> 0`,
      2. Immediately preceding non-comment token is `COMMA` (`,`) or `V_CONT` (`<Stem>하고`), or
-     3. No prior token has been emitted in the island yet, or the most recently emitted token is already `NL` (collapsing leading/consecutive blank lines and standalone `#` comment lines).
+     3. No prior token has been emitted in the `.cflko` file yet, or the most recently emitted token is already `NL` (collapsing leading/consecutive blank lines and standalone `#` comment lines).
 3. **Signed Integer Literals vs. List Bullets:**
    - `DASH` (`-`) is emitted when `-` is NOT immediately followed by `[0-9]`; `INT_LIT` matches `-?[0-9]+`.
 4. **Closed Inflectional & Modal Suffix Splitting (Solving `CFL-E104` vs. `CFL-E201`):**
@@ -322,7 +263,7 @@ Applying the translation formulas to `Island[0]` (`SectionSlug = "worker-timeout
      - Positive copula modals/conditionals: `이어야 한다` | `여야 한다` (`COP_MOD_POS`, `MUST`), `일 수 있다` (`COP_MOD_MAY`, `MAY`), `이면` | `면` (`COP_COND_POS`), `이다` (`COP_DECL` → triggers Pass 2 `CFL-E201`).
      - Grammatical-role particles: `으로` | `로` (`PART_DIR`), `이` | `가` (`PART_SUBJ`), `은` | `는` (`PART_TOPIC`), `을` | `를` (`PART_OBJ`), `와` | `과` (`PART_COM`).
    - **Standalone Inflected Predicate Phrases (Non-Empty Hangul `<Stem>` + Closed Suffix):** Matched longest-first before falling back to plain `SYMBOL`:
-     - Verbal modal endings: `<Stem>해야 한다` (`V_MOD_MUST`), `<Stem>하지 않아야 한다` (`V_MOD_MUST_NOT`), `<Stem>할 수 있다` (`V_MOD_MAY`), `<Stem>하는 것을 권장한다` (`V_MOD_SHOULD`), and **non-modal declarative catch** `<Stem>한다` (`V_DECL`, carrying `Stem` so Pass 2 deterministically reports `CFL-E201` on `변경한다`, `반환한다`, etc. instead of Pass 1 `CFL-E104`!).
+     - Verbal modal endings: `<Stem>해야 한다` (`V_MOD_MUST`), `<Stem>하지 않아야 한다` (`V_MOD_MUST_NOT`), `<Stem>할 수 있다` (`V_MOD_MAY`), `<Stem>하는 것을 권장한다` (`V_MOD_SHOULD`), and **non-modal declarative catch** `<Stem>한다` (`V_DECL`, carrying `Stem` so Pass 2 deterministically reports `CFL-E201` on `변경한다`, `반환한다`, etc. instead of Pass 1 `CFL-E104`).
      - Verbal continuation & conditional endings: `<Stem>하고` (`V_CONT`), `<Stem>하면` (`V_COND`).
      - Nominal-copula relation phrases (non-empty `<Stem>` such as `이상`, `이하`, `미만`): `<Stem>이 아니어야 한다` | `<Stem>가 아니어야 한다` (`NOM_MOD_NEG`), `<Stem>이어야 한다` | `<Stem>여야 한다` (`NOM_MOD_POS`), `<Stem>이면` (`NOM_COND`).
 5. **Unreserved Structural `SYMBOL`s and Role Subjects:**
@@ -357,14 +298,14 @@ Pass 1 scans non-comment text outside backticks and string literals in two order
 
 > **Specification Tier:** Normative v0.1 Implementation Blueprint (`internal/ast`, `internal/parser`)
 
-Because block tags, declaration tags, type names, role subjects, and verb/relation stems are all represented as `SYMBOL`-carrying tokens, the entire `v0.1` language collapses into **one compact, template-neutral Context-Free Grammar** that parses labeled blocks (`용어 정의:`, `규칙 R1:`) and headerless template-slot items (`- 필드 ...`, `- `status`는 ...`) through a single `ParseIsland` entrypoint.
+Because block tags, declaration tags, type names, role subjects, and verb/relation stems are all represented as `SYMBOL`-carrying tokens, the entire `v0.1` `.cflko` language collapses into **one compact, template-neutral Context-Free Grammar** parsed through a single `ParseFile` entrypoint.
 
 ### Formal v0.1 Unbound Surface EBNF Grammar
 
 ```ebnf
-(* Unified island entrypoint: accepts labeled blocks and/or direct slot items *)
-spec_island      = { NL } , island_item , { { NL } , island_item } , { NL } ;
-island_item      = block_node | body_item ;
+(* Unified .cflko file entrypoint: accepts labeled blocks and/or direct top-level items *)
+spec_file        = { NL } , file_item , { { NL } , file_item } , { NL } ;
+file_item        = block_node | body_item ;
 
 (* 1. Generic Labeled Block: e.g. "용어 정의:", "초기 상태:", "규칙 R1:", "사전 조건 P1:" *)
 block_node       = symbol_phrase , [ CLAUSE_ID | IDENT ] , COLON , NL ,
@@ -422,15 +363,15 @@ scalar_lit       = INT_LIT | BOOL_LIT | STR_LIT ;
 
 ```mermaid
 flowchart TD
-    ISL["IslandAST (index, section_slug, slot, items[])"]
+    FILE["FileAST (schema_version, file, items[], span)"]
     BLK["BlockNode (tag: Symbol, id: optional, items[])"]
     DCL["DeclNode (tag: Symbol, name: Ident, spec: SetSpec | TypeSym | Lit)"]
     CLS["ClauseNode (bullet: bool, guard: optional CondExpr, subject, predicates[], modality)"]
     CND["CondExpr (And | Or | AtomicCond over VerbStem / RelStem / Copula)"]
 
-    ISL --> BLK
-    ISL --> DCL
-    ISL --> CLS
+    FILE --> BLK
+    FILE --> DCL
+    FILE --> CLS
     BLK --> DCL
     BLK --> CLS
     CND -->|"Optional 만약 [...] guard"| CLS
@@ -438,7 +379,7 @@ flowchart TD
 
 ### Normative `cflko ast` JSON Output Schema (`v0.1`)
 
-`cflko ast <path>` serializes `*ast.FileAST` deterministically using the following Go/JSON structure (guaranteeing non-null `[]` arrays):
+`cflko ast <file.cflko>` serializes `*ast.FileAST` deterministically as a flat top-level list of items (guaranteeing non-null `[]` slices):
 
 ```go
 package ast
@@ -446,17 +387,10 @@ package ast
 import "github.com/routis819/cflko/internal/span"
 
 type FileAST struct {
-    SchemaVersion string      `json:"schema_version"` // "0.1.0"
-    File          string      `json:"file"`
-    Islands       []IslandAST `json:"islands"`
-}
-
-type IslandAST struct {
-    Index       int          `json:"index"`
-    SectionSlug string       `json:"section_slug"`
-    Slot        string       `json:"slot,omitempty"`
-    Items       []ItemNode   `json:"items"` // BlockNode | DeclNode | ClauseNode (tagged by "kind")
-    Span        span.SourceSpan `json:"span"`
+    SchemaVersion string          `json:"schema_version"` // "0.1.0"
+    File          string          `json:"file"`
+    Items         []ItemNode      `json:"items"`          // BlockNode | DeclNode | ClauseNode (tagged by "kind")
+    Span          span.SourceSpan `json:"span"`
 }
 ```
 
@@ -468,13 +402,13 @@ Each `ItemNode` carries `"kind": "block" | "decl" | "clause"`, preserving unquot
 
 > **Specification Tier:** Normative `v0.1` Surface Pipeline (`Passes 1–3`) + `v0.2`–`v0.4` Unified Diagnostic Catalog
 
-In `v0.1`, `cflko check` runs **Passes 1–3** (container extraction, lexical/forbidden-word/suffix scanning, RFC 2119 modality & declarative catch linting, and Unbound Surface CFG parsing). Once `v0.2` adds `internal/types` and `internal/template`, `cflko eval` (and full `cflko check`) runs **Pass 4** (Form Binding, `SymbolEnv` type checking, completeness, and base-case evaluation) seamlessly using the same `CheckReport` JSON envelope.
+In `v0.1`, `cflko check` runs **source validation plus Passes 1–3** (UTF-8/control-byte & non-empty validation, lexical/forbidden-word/suffix scanning, RFC 2119 modality & declarative catch linting, and Unbound Surface CFG parsing) per `.cflko` file. Once `v0.2` adds `internal/types` and `internal/template`, `cflko eval` (and package-aware `cflko check`) runs **Pass 4** (Form Binding, `SymbolEnv` type checking, completeness, and base-case evaluation) using the identical `CheckReport` JSON envelope.
 
 ### Diagram 5: `v0.1` Surface AST Passes (1–3) Feeding `v0.2` Form & Type Evaluation (Pass 4)
 
 ```mermaid
 flowchart TD
-    IN["Extracted Active Islands (SectionSlug, Slot, OffsetTable, Body)"]
+    IN["Validated UTF-8 .cflko Source Bytes (CFL-E001..E002)"]
 
     subgraph V01Surface["v0.1 Template-Neutral Surface Checker (Passes 1-3)"]
         P1["Pass 1: Lexer, # Comments, NL Collapse, Suffix Split & Forbidden Words (E1xx)"]
@@ -486,8 +420,8 @@ flowchart TD
         P4["Pass 4: Form/Valency Binding, SymbolEnv Types (E4xx) & Completeness/Eval (E5xx)"]
     end
 
-    UAST["Unbound Surface AST (cflko ast)"]
-    OUT["Aggregated Host-Coordinate CheckReport JSON / Text"]
+    UAST["Unbound Surface AST (FileAST / cflko ast)"]
+    OUT["Aggregated File-Coordinate CheckReport JSON / Text"]
 
     IN --> P1
     P1 -->|"Tokens + any CFL-E1xx"| P2
@@ -498,15 +432,12 @@ flowchart TD
     P4 --> OUT
 ```
 
-### Normative `CFL-E*` / `CFL-W*` Diagnostic Code Catalog
+### Normative `CFL-E*` Diagnostic Code Catalog
 
 | Code | Stage / Milestone | Severity | Summary & Trigger Condition |
 | :--- | :--- | :--- | :--- |
-| `CFL-E001` | Extract (`v0.1`) | `error` | Unclosed ```` ```cflko ```` fenced code block reaching `EOF` in host document. |
-| `CFL-E002` | Extract (`v0.1`) | `error` | Empty active `cflko` island (`0` non-comment tokens), or `0` active islands for `ast` / `eval` / `ir` / `emit`. |
-| `CFL-W002` | Extract (`v0.1`) | `warning` | Host Markdown file contains `0` active `cflko` islands during `cflko check` (exit `0` unless `--strict-warnings`). |
-| `CFL-E003` | Extract (`v0.1`) | `error` | Invalid UTF-8 byte sequence or disallowed ASCII control character inside island. |
-| `CFL-E004` | Extract (`v0.1`) | `error` | Unknown ```` ```cflko ```` fence attribute (only `ignore` and `slot=<name>` are permitted). |
+| `CFL-E001` | Source (`v0.1`) | `error` | Invalid UTF-8 byte sequence, leading UTF-8 BOM, bare `\r`, or disallowed ASCII control character in `.cflko` file. |
+| `CFL-E002` | Source (`v0.1`) | `error` | Empty `.cflko` file (`0` non-comment tokens), or `ContractPackage` directory containing `0` `*.cflko` files. |
 | `CFL-E101` | Pass 1 (`v0.1`) | `error` | Unterminated backtick identifier or string literal before end of line. |
 | `CFL-E102` | Pass 1 (`v0.1`) | `error` | Empty backtick identifier (```` `` ````). |
 | `CFL-E103` | Pass 1 (`v0.1`) | `error` | Forbidden vague, discretionary, or open-ended qualifier detected (`적절히`, `빠르게`, `등이`, `필요 시`, etc.). |
@@ -514,7 +445,7 @@ flowchart TD
 | `CFL-E201` | Pass 2 (`v0.1`) | `error` | Clause ends with non-modal declarative token (`V_DECL` `<Stem>한다` or `COP_DECL` `~이다`/`~아니다`). |
 | `CFL-E202` | Pass 4 (`v0.2`) | `error` | Template assertion form (`초기 상태` / `불변식`) uses permissive/advisory modality (`MAY` or `SHOULD`). |
 | `CFL-E203` | Pass 2 (`v0.1`) | `error` | Missing sentence-final period (`.`) terminating a clause statement. |
-| `CFL-E204` | Pass 2 (`v0.1`) | `error` | Unbalanced `{` / `}` or `[` / `]` delimiter inside an island. |
+| `CFL-E204` | Pass 2 (`v0.1`) | `error` | Unbalanced `{` / `}` or `[` / `]` delimiter inside a `.cflko` file. |
 | `CFL-E205` | Pass 2 (`v0.1`) | `error` | Multi-predicate chaining (`~하고`) combined with prohibitive `MUST_NOT` ending (`~하지 않아야 한다`). |
 | `CFL-E301` | Pass 3 (`v0.1`) | `error` | Unbound Surface CFG syntax error (`0` derivations), including unquoted operands, missing `만약 [...]`, or ungrouped mixed `그리고`/`또는`. |
 | `CFL-E302` | Pass 3 (`v0.3-ext`) | `error` | Structural ambiguity (`>= 2` parse trees in generalized SPPF draft mode); populates `candidates`. |
@@ -523,8 +454,8 @@ flowchart TD
 | `CFL-E403` | Pass 4 (`v0.2`) | `error` | Undeclared enum variant for the target/subject field's declared `상태` type. |
 | `CFL-E404` | Pass 4 (`v0.2`) | `error` | Type or verb-valency mismatch (e.g., numeric relation on enum, field type mismatch, negative `Int` on `Nat`, or missing `으로/로` argument on `변경`). |
 | `CFL-E405` | Pass 4 (`v0.2`) | `error` | Duplicate target `필드` modified or kept more than once in a single atomic rule predicate chain. |
-| `CFL-E501` | Package (`v0.2`) | `error` | Invalid `contract.yaml` / frontmatter metadata, unknown template ID, or cyclic cross-package `imports`. |
-| `CFL-E502` | Template (`v0.2`) | `error` | Unknown block/declaration form tag (`용어정의` typo), unbound verb stem (`설정`), missing `CLAUSE_ID`, or missing required template slot. |
+| `CFL-E501` | Package (`v0.2`) | `error` | Missing or invalid `contract.yaml` metadata, unknown template ID, or cyclic cross-package `imports`. |
+| `CFL-E502` | Template (`v0.2`) | `error` | Unknown block/declaration form tag (`용어정의` typo), top-level item outside required block, unbound verb stem (`설정`), or missing `CLAUSE_ID`. |
 | `CFL-E503` | Template (`v0.2`) | `error` | Template completeness violation (`초기 상태` missing concrete literal equality binding for a declared `필드`, or duplicate initialization). |
 | `CFL-E504` | Eval (`v0.2`) | `error` | Base-case or rule consistency failure (concrete `초기 상태` violates an `불변식`, or `MUST` rules with canonical-equal guards conflict). |
 | `CFL-E601` | Emitter (`v0.4`) | `error` | Target formal verification emitter lacks a language capability required by the `SpecIR` contract. |
@@ -566,18 +497,18 @@ type CheckReport struct {
 }
 ```
 
-Example JSON payload emitted when an LLM draft mistakenly writes `만약 [`timeout`이 30을 초과하면], 시스템은 빠르게 `status`를 `중단됨`으로 변경한다.` on line 16 of `spec/worker.md` (`변경한다` is lexed as `V_DECL{Stem: "변경"}` in Pass 1 and reported as `CFL-E201` in Pass 2):
+Example JSON payload emitted when an LLM draft mistakenly writes ``만약 [`timeout`이 30을 초과하면], 시스템은 빠르게 `status`를 `중단됨`으로 변경한다.`` on line 11 of `spec/worker.cflko` (`변경한다` is lexed as `V_DECL{Stem: "변경"}` in Pass 1 and reported as `CFL-E201` in Pass 2):
 
 ```json
 {
   "valid": false,
   "diagnostics": [
     {
-      "file": "spec/worker.md",
+      "file": "spec/worker.cflko",
       "span": {
-        "file": "spec/worker.md",
-        "start": { "line": 16, "column": 32, "offset": 388 },
-        "end": { "line": 16, "column": 35, "offset": 397 }
+        "file": "spec/worker.cflko",
+        "start": { "line": 11, "column": 32, "offset": 283 },
+        "end": { "line": 11, "column": 35, "offset": 292 }
       },
       "rule_code": "CFL-E103",
       "severity": "error",
@@ -586,11 +517,11 @@ Example JSON payload emitted when an LLM draft mistakenly writes `만약 [`timeo
       "hint": "Remove '빠르게' or express a concrete numeric bound on a declared field inside 만약 [ ... ],."
     },
     {
-      "file": "spec/worker.md",
+      "file": "spec/worker.cflko",
       "span": {
-        "file": "spec/worker.md",
-        "start": { "line": 16, "column": 54, "offset": 428 },
-        "end": { "line": 16, "column": 58, "offset": 440 }
+        "file": "spec/worker.cflko",
+        "start": { "line": 11, "column": 54, "offset": 323 },
+        "end": { "line": 11, "column": 58, "offset": 335 }
       },
       "rule_code": "CFL-E201",
       "severity": "error",
@@ -612,17 +543,17 @@ sequenceDiagram
     participant IR as "cflko ir (v0.3 Spec IR)"
 
     H->>A: "Stage 1: Agree on domain requirements in natural Korean"
-    A->>C: "Stage 2: Validate draft Markdown file or ContractPackage"
+    A->>C: "Stage 2: Validate draft .cflko file or ContractPackage"
     loop "Until valid == true"
         C-->>A: "Exit 1 + CheckReport JSON (valid: false, diagnostics[])"
-        A->>A: "Patch exact host SourceSpan guided by rule_code and hint"
+        A->>A: "Patch exact .cflko SourceSpan guided by rule_code and hint"
         A->>C: "Re-run deterministic validation"
     end
     C-->>A: "Exit 0 + CheckReport JSON (valid: true, diagnostics: [])"
-    A->>H: "Stage 3: Present verified Korean cflko contract and glossary diff"
+    A->>H: "Stage 3: Present verified Korean .cflko contract and glossary diff"
     alt "Human rejects clause R1 or I1"
         H-->>A: "Feedback on rejected clause ID"
-        A->>C: "Revise contract and re-enter verification loop"
+        A->>C: "Revise .cflko contract and re-enter verification loop"
     else "Human approves contract"
         H->>IR: "Stage 4: Lower evaluated ContractPackage to JSON Spec IR"
         IR-->>H: "Deterministic Spec IR v0.1.0 artifact"
@@ -631,28 +562,28 @@ sequenceDiagram
 
 ---
 
-## 7. Multi-Document Contract Packages, Form Binding, and Template Evaluation
+## 7. Multi-File Contract Packages, Form Binding, and Template Evaluation
 
 > **Specification Tier:** Architectural Blueprint for `v0.2` (`internal/types`, `internal/pkg`, `internal/template`, `internal/eval`)
 
-`v0.2` turns Unbound Surface ASTs from `1..N` Markdown documents into a fully type-checked, completeness-verified **`EvaluatedContract`**. This is the exact stage where `ast.Symbol` identifiers (`"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, `"이상"`) acquire reserved form semantics under a **Contract Template**.
+`v0.2` turns Unbound Surface ASTs from `1..N` `.cflko` files into a fully type-checked, completeness-verified **`EvaluatedContract`**. This is the exact stage where `ast.Symbol` identifiers (`"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, `"이상"`) acquire reserved form semantics under a **Contract Template**.
 
-### Diagram 7: Multi-Document `ContractPackage` Unification and Form Evaluation (`v0.2`)
+### Diagram 7: Multi-File `ContractPackage` Unification and Form Evaluation (`v0.2`)
 
 ```mermaid
 flowchart TD
-    subgraph SharedPkg["Shared Glossary Package (template: glossary/v1)"]
-        G1["common/glossary.md (Unbound Surface AST)"]
+    subgraph SharedPkg["Shared Glossary Package (common/contract.yaml: glossary/v1)"]
+        G1["common/glossary.cflko (Unbound Surface AST)"]
     end
 
-    subgraph ShardedPkg["Sharded Service ContractPackage (template: state-machine/v1)"]
-        F1["00-model.md (Surface AST: 용어 정의 & 초기 상태)"]
-        F2["01-checkout.md (Surface AST: 규칙 R1..R4)"]
-        F3["02-refund.md (Surface AST: 규칙 R5..R7)"]
-        F4["99-invariants.md (Surface AST: 불변식 I1..I3)"]
+    subgraph ShardedPkg["Sharded Service ContractPackage (contract.yaml: state-machine/v1)"]
+        F1["00-model.cflko (Surface AST: 용어 정의 & 초기 상태)"]
+        F2["01-checkout.cflko (Surface AST: 규칙 R1..R4)"]
+        F3["02-refund.cflko (Surface AST: 규칙 R5..R7)"]
+        F4["99-invariants.cflko (Surface AST: 불변식 I1..I3)"]
     end
 
-    UNI["Package Loader & Lexicographical Slot Unifier (internal/pkg)"]
+    UNI["Package Loader & Lexicographical Shard Unifier (internal/pkg)"]
     FORM["Template Form, Type & Verb-Valency Binder (internal/template + types)"]
     EVAL["Completeness & Concrete Base-Case Evaluator (internal/eval)"]
     BND["EvaluatedContract (Ready for v0.3 Spec IR Lowering)"]
@@ -667,23 +598,23 @@ flowchart TD
     EVAL --> BND
 ```
 
-### Package Discovery, Zero-Dependency Metadata Subset, and Directory Disambiguation
+### Package Discovery, Zero-Dependency `contract.yaml` Grammar, and Directory Disambiguation
 
-1. **Distinguishing a Multi-File `ContractPackage` Directory from Plain Document Folders:**
-   - A directory `<dir>` is treated as a unified multi-file `ContractPackage` **if and only if** `<dir>/contract.yaml` exists **or** at least one `.md` file in `<dir>` declares `contract: <id>` in leading YAML frontmatter (`--- ... ---`, in which case all `.md` files in `<dir>` declaring that `contract: <id>` unify into one package; mismatched `contract:` IDs in the same directory emit `CFL-E501`).
-   - When `cflko check <dir>` runs on a plain directory lacking both `contract.yaml` and `contract:` frontmatter (such as `testdata/valid/` or general `docs/`), it recursively checks each `.md` file **independently** as a standalone `N = 1` unit—preventing false cross-file symbol collisions.
-   - Single-file invocations (`cflko eval spec/worker.md`) wrap the file as an `N = 1` `ContractPackage` defaulting to `contract: "main"` and `template: "state-machine/v1"`.
-2. **Zero-Dependency Metadata Grammar (`contract.yaml` & Frontmatter):**
-   - To preserve zero third-party runtime dependencies, `internal/pkg` parses a strict, deterministic line-oriented YAML subset supporting `contract: <string>`, `template: <string>`, and `imports:` (either inline `[path1, path2]` or `- path` list items, with `#` comments). Import paths resolve relative to the importing package's directory over an acyclic DAG (`CFL-E501` on cycles, cached via `SHA-256`).
+1. **Distinguishing a Multi-File `ContractPackage` Directory from Plain `.cflko` Folders:**
+   - A directory `<dir>` is treated as a unified multi-file `ContractPackage` **if and only if** `<dir>/contract.yaml` exists. When present, `internal/pkg` loads all `*.cflko` files directly inside `<dir>` in deterministic **UTF-8 lexicographical filename order** (`00-model.cflko`, `01-checkout.cflko`, ...) and merges them into one package (`0` `*.cflko` files in `<dir>` emits `CFL-E002`).
+   - When `cflko check <dir>` runs on a plain directory lacking `contract.yaml` (such as `testdata/valid/`), it recursively discovers `*.cflko` files (skipping hidden `.` directories) and checks each `.cflko` file **independently** as a standalone `N = 1` unit—preventing false cross-file symbol collisions. Running `cflko eval <dir>`, `cflko ir <dir>`, or `cflko emit ... <dir>` on a directory without `contract.yaml` emits `CFL-E501`.
+   - Single-file invocations (`cflko eval spec/worker.cflko`) wrap that `.cflko` file as an `N = 1` `ContractPackage` defaulting to `contract: "main"` and `template: "state-machine/v1"` (overridable via `--template <id>`).
+2. **Zero-Dependency `contract.yaml` Metadata Subset:**
+   - To preserve zero third-party runtime dependencies, `internal/pkg` parses a strict, deterministic line-oriented `contract.yaml` subset supporting `contract: <string>`, `template: <string>`, and `imports:` (either inline `[path1, path2]` or `- path` list items, plus `#` comments). Import paths resolve relative to the importing `contract.yaml` directory over an acyclic DAG (`CFL-E501` on cycles, cached via `SHA-256`).
 
 ### Form Binding, Verb Valency, Completeness, and Decidable Base-Case Evaluation
 
 Under `state-machine/v1` (and `glossary/v1`), the Template Evaluator binds `Unbound Surface AST` symbols in four deterministic steps:
 
-1. **Special-Form & Slot Resolution (`CFL-E502`, `CFL-E202`):**
-   - Recognizes block tags `"용어 정의"` (`slot=definitions`), `"초기 상태"` (`slot=init`), `"규칙"` (`slot=rules`), and `"불변식"` (`slot=invariants`). Unknown tags (e.g., typo `"용어정의"` or `"사전 조건"` in `state-machine/v1`) emit `CFL-E502` with edit-distance suggestions.
-   - Headerless items inside `slot=definitions` (`DeclNode`) and `slot=init` (`Bullet: true` `ClauseNode`) bind directly to their slot, whereas `"규칙"` and `"불변식"` blocks MUST carry an explicit uppercase `CLAUSE_ID` (`R1`, `I1`) even inside `slot=rules` or `slot=invariants` (`CFL-E502`) so human Stage 3 review and `SpecIR` always have stable clause IDs.
-   - Enforces slot modality restrictions: `"초기 상태"` and `"불변식"` reject `MAY`/`SHOULD` (`CFL-E202`) and `~하고` chaining (`CFL-E502`).
+1. **Special-Form Block Resolution (`CFL-E502`, `CFL-E202`):**
+   - Recognizes labeled `BlockNode` tags `"용어 정의"`, `"초기 상태"`, `"규칙"`, and `"불변식"` (`glossary/v1` permits `"용어 정의"` only). Top-level headerless items outside a `BlockNode` or unknown block tags (e.g., typo `"용어정의"` or `"사전 조건"` in `state-machine/v1`) emit `CFL-E502` with edit-distance suggestions.
+   - `"규칙"` and `"불변식"` blocks MUST carry an explicit uppercase `CLAUSE_ID` (`R1`, `I1`; `CFL-E502` if missing) so human Stage 3 review and `SpecIR` always have stable clause IDs.
+   - Enforces block modality restrictions: `"초기 상태"` and `"불변식"` reject `MAY`/`SHOULD` (`CFL-E202`) and `~하고` chaining (`CFL-E502`).
 2. **Declaration & Base Type Binding (`CFL-E401`, `CFL-E402`):**
    - Binds declaration tags `"상태"` (requiring `SetSpec`) and `"필드"` (requiring a `TypeRef`), plus built-in primitive type symbols `"자연수"` (`Nat`), `"정수"` (`Int`), `"불리언"` (`Bool`), and `"문자열"` (`String`), registering package-wide and imported `glossary/v1` symbols into `*types.SymbolEnv`.
    - Distinct `상태` enums MAY share variant names (`` `대기` ``); right-hand `IDENT` operands check declared `필드` names in `SymbolEnv` first (`CFL-E404` on mismatched field type) before resolving against the LHS field's `상태` variants (`CFL-E403`).
@@ -691,7 +622,7 @@ Under `state-machine/v1` (and `glossary/v1`), the Template Evaluator binds `Unbo
    - In guards, `"초기 상태"`, and `"불변식"`: subject MUST resolve to a declared `필드`; allowed verbal stem is `"초과"` (valency: `Obj` only, numeric `Nat`/`Int`) and allowed nominal relation stems are `"이상"`, `"이하"`, `"미만"` (numeric `Nat`/`Int`), alongside attached copulas (`==`, `!=`).
    - In `"규칙"`: subject MUST be role symbol `"시스템"`; allowed action stems are `"변경"` (valency: `Obj` target `필드` + `Dir` new value expression of matching type) and `"유지"` (valency: `Obj` target `필드` only, zero `Dir`). Unbound verbs (such as `"설정"` or `"반환"` in `state-machine/v1`) emit `CFL-E502`, wrong particle/argument arity emits `CFL-E404`, and duplicate target `필드`s in one rule chain emit `CFL-E405`.
 4. **Total Concrete Initialization (`CFL-E503`) & Decidable `Init ⊨ Inv` / Conflict Evaluation (`CFL-E504`):**
-   - Across all unified shards of a `state-machine/v1` package, `초기 상태` MUST constrain **every** declared `필드` exactly once via a **concrete literal equality assertion** (positive `COP_MOD_POS` `==` against a scalar/enum literal, `CFL-E503`).
+   - Across all unified `.cflko` shards of a `state-machine/v1` package, `초기 상태` MUST constrain **every** declared `필드` exactly once via a **concrete literal equality assertion** (positive `COP_MOD_POS` `==` against a scalar/enum literal, `CFL-E503`).
    - Because `init` defines a unique concrete initial state valuation $\sigma_0$, `internal/eval` evaluates every `불변식` over $\sigma_0$ in O(1) without an SMT solver (`Init ⊨ Inv`, emitting `CFL-E504` if any invariant evaluates to `false`), and normalizes `CondExpr` trees (flattening associative `그리고`/`또는` chains and sorting commutative children canonically) to reject `MUST` rules with equivalent guards that assign conflicting values to the same `필드` (`CFL-E504`).
 
 ---
@@ -744,7 +675,6 @@ classDiagram
 
     class RuleDecl {
         +string id
-        +string section_slug
         +string modality
         +string rule_kind
         +string actor
@@ -762,7 +692,6 @@ classDiagram
 
     class InvariantDecl {
         +string id
-        +string section_slug
         +string modality
         +Expr antecedent
         +Expr consequent
@@ -809,12 +738,12 @@ classDiagram
 
 ### Canonical Evaluated-Contract-to-IR Lowering Rules
 
-1. **Imported `glossary/v1` Type Monomorphization:** Any `상태` enum imported from a `glossary/v1` package and referenced by the contract's `fields` is inlined into `SpecIR.types` (retaining its originating glossary file in `TypeDecl.span.file`, and including all contributing glossary and shard paths in lexicographically sorted `SpecIR.source_files[]`) so downstream verifiers consume a single self-contained IR artifact.
+1. **Imported `glossary/v1` Type Monomorphization:** Any `상태` enum imported from a `glossary/v1` package and referenced by the contract's `fields` is inlined into `SpecIR.types` (retaining its originating `.cflko` glossary file in `TypeDecl.span.file`, and including all contributing glossary and shard `.cflko` paths in lexicographically sorted `SpecIR.source_files[]`) so downstream verifiers consume a single self-contained IR artifact.
 2. **Primitive Type & Operator Normalization:** `자연수` → `"Nat"`, `정수` → `"Int"`, `불리언` → `"Bool"`, `문자열` → `"String"`; `초과` → `">"`, `이상` → `">="`, `이하` → `"<="`, `미만` → `"<"`, positive copula → `"=="`, negative copula → `"!="`, negative numeric assertions → `unary` `"not"` wrapping positive `binary` comparison, `그리고` → `"and"`, `또는` → `"or"`.
 3. **No Double Negation on Invariants:** `InvariantDecl.consequent` encodes the full assertion polarity (`"!="` or `unary` `"not"`); emitters MUST evaluate `antecedent => consequent` directly without applying a second negation when `modality == "MUST_NOT"`.
 4. **Rule Kind, Action Union & Language Capabilities:** `"MUST"`/`"MAY"` → `rule_kind: "transition"`, `"MUST_NOT"` → `"prohibition"` (`len(actions) == 1`), `"SHOULD"` → `"advisory"`; `"변경"` → `Action{kind: "set"}`, `"유지"` → `Action{kind: "keep"}`; `required_capabilities` sorts exercised tags (`"state_enums"`, `"numeric_cmp"`, `"state_machine"`, `"invariants"`, `"modal_may"`, `"modal_should"`, `"unbounded_string"`), and empty top-level slices serialize as `[]` (never `null`).
 
-### Complete Lowered JSON Spec IR Example (`spec/worker.md`)
+### Complete Lowered JSON Spec IR Example (`spec/worker.cflko`)
 
 ```json
 {
@@ -822,7 +751,7 @@ classDiagram
   "template": "state-machine/v1",
   "module": "main",
   "source_files": [
-    "spec/worker.md"
+    "spec/worker.cflko"
   ],
   "required_capabilities": [
     "invariants",
@@ -838,32 +767,32 @@ classDiagram
         {
           "name": "대기",
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 7, "column": 17, "offset": 140 },
-            "end": { "line": 7, "column": 21, "offset": 148 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 2, "column": 17, "offset": 35 },
+            "end": { "line": 2, "column": 21, "offset": 43 }
           }
         },
         {
           "name": "실행중",
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 7, "column": 23, "offset": 150 },
-            "end": { "line": 7, "column": 28, "offset": 161 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 2, "column": 23, "offset": 45 },
+            "end": { "line": 2, "column": 28, "offset": 56 }
           }
         },
         {
           "name": "중단됨",
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 7, "column": 30, "offset": 163 },
-            "end": { "line": 7, "column": 35, "offset": 174 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 2, "column": 30, "offset": 58 },
+            "end": { "line": 2, "column": 35, "offset": 69 }
           }
         }
       ],
       "span": {
-        "file": "spec/worker.md",
-        "start": { "line": 7, "column": 1, "offset": 120 },
-        "end": { "line": 7, "column": 36, "offset": 175 }
+        "file": "spec/worker.cflko",
+        "start": { "line": 2, "column": 1, "offset": 15 },
+        "end": { "line": 2, "column": 36, "offset": 70 }
       }
     }
   ],
@@ -875,9 +804,9 @@ classDiagram
         "name": "Nat"
       },
       "span": {
-        "file": "spec/worker.md",
-        "start": { "line": 8, "column": 1, "offset": 176 },
-        "end": { "line": 8, "column": 20, "offset": 205 }
+        "file": "spec/worker.cflko",
+        "start": { "line": 3, "column": 1, "offset": 71 },
+        "end": { "line": 3, "column": 20, "offset": 100 }
       }
     },
     {
@@ -887,9 +816,9 @@ classDiagram
         "name": "Status"
       },
       "span": {
-        "file": "spec/worker.md",
-        "start": { "line": 9, "column": 1, "offset": 206 },
-        "end": { "line": 9, "column": 24, "offset": 233 }
+        "file": "spec/worker.cflko",
+        "start": { "line": 4, "column": 1, "offset": 101 },
+        "end": { "line": 4, "column": 24, "offset": 128 }
       }
     }
   ],
@@ -902,9 +831,9 @@ classDiagram
         "name": "status",
         "resolved_type": "Status",
         "span": {
-          "file": "spec/worker.md",
-          "start": { "line": 12, "column": 3, "offset": 252 },
-          "end": { "line": 12, "column": 11, "offset": 260 }
+          "file": "spec/worker.cflko",
+          "start": { "line": 7, "column": 3, "offset": 147 },
+          "end": { "line": 7, "column": 11, "offset": 155 }
         }
       },
       "right": {
@@ -912,15 +841,15 @@ classDiagram
         "type_name": "Status",
         "variant": "대기",
         "span": {
-          "file": "spec/worker.md",
-          "start": { "line": 12, "column": 13, "offset": 264 },
-          "end": { "line": 12, "column": 17, "offset": 272 }
+          "file": "spec/worker.cflko",
+          "start": { "line": 7, "column": 13, "offset": 159 },
+          "end": { "line": 7, "column": 17, "offset": 167 }
         }
       },
       "span": {
-        "file": "spec/worker.md",
-        "start": { "line": 12, "column": 3, "offset": 252 },
-        "end": { "line": 12, "column": 22, "offset": 285 }
+        "file": "spec/worker.cflko",
+        "start": { "line": 7, "column": 3, "offset": 147 },
+        "end": { "line": 7, "column": 22, "offset": 180 }
       }
     },
     {
@@ -931,31 +860,30 @@ classDiagram
         "name": "timeout",
         "resolved_type": "Nat",
         "span": {
-          "file": "spec/worker.md",
-          "start": { "line": 13, "column": 3, "offset": 289 },
-          "end": { "line": 13, "column": 12, "offset": 298 }
+          "file": "spec/worker.cflko",
+          "start": { "line": 8, "column": 3, "offset": 184 },
+          "end": { "line": 8, "column": 12, "offset": 193 }
         }
       },
       "right": {
         "kind": "int_lit",
         "int_val": 0,
         "span": {
-          "file": "spec/worker.md",
-          "start": { "line": 13, "column": 14, "offset": 302 },
-          "end": { "line": 13, "column": 15, "offset": 303 }
+          "file": "spec/worker.cflko",
+          "start": { "line": 8, "column": 14, "offset": 197 },
+          "end": { "line": 8, "column": 15, "offset": 198 }
         }
       },
       "span": {
-        "file": "spec/worker.md",
-        "start": { "line": 13, "column": 3, "offset": 289 },
-        "end": { "line": 13, "column": 21, "offset": 319 }
+        "file": "spec/worker.cflko",
+        "start": { "line": 8, "column": 3, "offset": 184 },
+        "end": { "line": 8, "column": 21, "offset": 214 }
       }
     }
   ],
   "rules": [
     {
       "id": "R1",
-      "section_slug": "worker-timeout-specification",
       "modality": "MUST",
       "rule_kind": "transition",
       "actor": "system",
@@ -967,24 +895,24 @@ classDiagram
           "name": "timeout",
           "resolved_type": "Nat",
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 16, "column": 5, "offset": 341 },
-            "end": { "line": 16, "column": 14, "offset": 350 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 11, "column": 5, "offset": 236 },
+            "end": { "line": 11, "column": 14, "offset": 245 }
           }
         },
         "right": {
           "kind": "int_lit",
           "int_val": 30,
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 16, "column": 16, "offset": 354 },
-            "end": { "line": 16, "column": 18, "offset": 356 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 11, "column": 16, "offset": 249 },
+            "end": { "line": 11, "column": 18, "offset": 251 }
           }
         },
         "span": {
-          "file": "spec/worker.md",
-          "start": { "line": 16, "column": 5, "offset": 341 },
-          "end": { "line": 16, "column": 24, "offset": 372 }
+          "file": "spec/worker.cflko",
+          "start": { "line": 11, "column": 5, "offset": 236 },
+          "end": { "line": 11, "column": 24, "offset": 267 }
         }
       },
       "actions": [
@@ -996,29 +924,28 @@ classDiagram
             "type_name": "Status",
             "variant": "중단됨",
             "span": {
-              "file": "spec/worker.md",
-              "start": { "line": 16, "column": 42, "offset": 400 },
-              "end": { "line": 16, "column": 47, "offset": 411 }
+              "file": "spec/worker.cflko",
+              "start": { "line": 11, "column": 42, "offset": 295 },
+              "end": { "line": 11, "column": 47, "offset": 306 }
             }
           },
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 16, "column": 32, "offset": 388 },
-            "end": { "line": 16, "column": 57, "offset": 437 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 11, "column": 32, "offset": 283 },
+            "end": { "line": 11, "column": 57, "offset": 332 }
           }
         }
       ],
       "span": {
-        "file": "spec/worker.md",
-        "start": { "line": 15, "column": 1, "offset": 322 },
-        "end": { "line": 16, "column": 58, "offset": 438 }
+        "file": "spec/worker.cflko",
+        "start": { "line": 10, "column": 1, "offset": 217 },
+        "end": { "line": 11, "column": 58, "offset": 333 }
       }
     }
   ],
   "invariants": [
     {
       "id": "I1",
-      "section_slug": "worker-timeout-specification",
       "modality": "MUST",
       "antecedent": {
         "kind": "binary",
@@ -1028,9 +955,9 @@ classDiagram
           "name": "status",
           "resolved_type": "Status",
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 19, "column": 5, "offset": 462 },
-            "end": { "line": 19, "column": 13, "offset": 470 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 14, "column": 5, "offset": 357 },
+            "end": { "line": 14, "column": 13, "offset": 365 }
           }
         },
         "right": {
@@ -1038,15 +965,15 @@ classDiagram
           "type_name": "Status",
           "variant": "중단됨",
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 19, "column": 15, "offset": 474 },
-            "end": { "line": 19, "column": 20, "offset": 485 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 14, "column": 15, "offset": 369 },
+            "end": { "line": 14, "column": 20, "offset": 380 }
           }
         },
         "span": {
-          "file": "spec/worker.md",
-          "start": { "line": 19, "column": 5, "offset": 462 },
-          "end": { "line": 19, "column": 22, "offset": 491 }
+          "file": "spec/worker.cflko",
+          "start": { "line": 14, "column": 5, "offset": 357 },
+          "end": { "line": 14, "column": 22, "offset": 386 }
         }
       },
       "consequent": {
@@ -1057,30 +984,30 @@ classDiagram
           "name": "timeout",
           "resolved_type": "Nat",
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 19, "column": 25, "offset": 494 },
-            "end": { "line": 19, "column": 34, "offset": 503 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 14, "column": 25, "offset": 389 },
+            "end": { "line": 14, "column": 34, "offset": 398 }
           }
         },
         "right": {
           "kind": "int_lit",
           "int_val": 30,
           "span": {
-            "file": "spec/worker.md",
-            "start": { "line": 19, "column": 36, "offset": 507 },
-            "end": { "line": 19, "column": 38, "offset": 509 }
+            "file": "spec/worker.cflko",
+            "start": { "line": 14, "column": 36, "offset": 402 },
+            "end": { "line": 14, "column": 38, "offset": 404 }
           }
         },
         "span": {
-          "file": "spec/worker.md",
-          "start": { "line": 19, "column": 25, "offset": 494 },
-          "end": { "line": 19, "column": 47, "offset": 532 }
+          "file": "spec/worker.cflko",
+          "start": { "line": 14, "column": 25, "offset": 389 },
+          "end": { "line": 14, "column": 47, "offset": 427 }
         }
       },
       "span": {
-        "file": "spec/worker.md",
-        "start": { "line": 18, "column": 1, "offset": 440 },
-        "end": { "line": 19, "column": 48, "offset": 533 }
+        "file": "spec/worker.cflko",
+        "start": { "line": 13, "column": 1, "offset": 335 },
+        "end": { "line": 14, "column": 48, "offset": 428 }
       }
     }
   ]
@@ -1103,16 +1030,15 @@ cflko/
 │   └── cflko/
 │       └── main.go          # CLI entrypoint, subcommand routing, exit-code dispatch
 ├── internal/
-│   ├── span/                # [v0.1] Position, SourceSpan, per-line OffsetTable coordinate math
+│   ├── span/                # [v0.1] Position, SourceSpan, UTF-8/BOM/control-byte & CRLF cursor
 │   ├── diag/                # [v0.1] Diagnostic, RelatedSpan, CheckReport, text/JSON formatters
-│   ├── extract/             # [v0.1] Island (SectionSlug, Slot, Ignore), ExtractReport, FenceExtractor
 │   ├── token/               # [v0.1] Template-neutral Token Kind enum, suffix tables, forbidden lexicon
 │   ├── lexer/               # [v0.1] UTF-8 scanner, # comments, 3-rule NL collapse, suffix splitter
 │   ├── ast/                 # [v0.1] Unbound Surface AST (FileAST, BlockNode, DeclNode, ClauseNode, Symbol)
 │   ├── parser/              # [v0.1] Pass 2 surface linter & Pass 3 CFG parser; [v0.3-ext] SPPF ParseForest
-│   ├── checker/             # [v0.1] Single-file Passes 1-3 surface checker orchestrator
+│   ├── checker/             # [v0.1] Single-.cflko-file Passes 1-3 surface checker orchestrator
 │   ├── types/               # [v0.2] SymbolEnv-parameterized symbol & expression/clause type checker
-│   ├── pkg/                 # [v0.2] ContractPackage loader (contract.yaml/frontmatter) & imports DAG
+│   ├── pkg/                 # [v0.2] ContractPackage loader (contract.yaml, *.cflko shards) & imports DAG
 │   ├── template/            # [v0.2] Special-form/verb-valency binder & schemas (state-machine/v1, glossary/v1)
 │   ├── eval/                # [v0.2] Concrete Go evaluator (Init satisfies Inv & canonical guard conflicts)
 │   ├── ir/                  # [v0.3] EvaluatedContract -> monomorphized SpecIR v0.1.0 JSON lowering
@@ -1121,31 +1047,30 @@ cflko/
 │   ├── design.md            # Unified English architectural and technical specification
 │   └── design.ko.md         # Korean translation of the architectural and technical specification
 ├── testdata/
-│   ├── valid/               # Golden Unbound Surface AST (v0.1) & ContractPackage (v0.2) fixtures
-│   └── invalid/             # Golden CFL-E0xx..E5xx diagnostic test fixtures
+│   ├── valid/               # Golden .cflko Unbound Surface AST (v0.1) & ContractPackage (v0.2) fixtures
+│   └── invalid/             # Golden .cflko CFL-E0xx..E5xx diagnostic test fixtures
 ├── go.mod
 ├── README.md
 └── README.ko.md
 ```
 
 **Package Dependency Acyclicity Rule:** Dependencies flow strictly downward:
-`span` → `diag` → `extract` / `token` → `lexer` → `ast` → `parser` → `checker` → `types` → `pkg` → `template` → `eval` → `ir` → `emit` → `cmd/cflko`.
+`span` → `diag` → `token` → `lexer` → `ast` → `parser` → `checker` → `types` → `pkg` → `template` → `eval` → `ir` → `emit` → `cmd/cflko`.
 
 ### `cflko` CLI Command Surface Across Milestones
 
 | Subcommand | Milestone | Synopsis & Key Flags | Primary Consumers |
 | :--- | :--- | :--- | :--- |
-| `cflko check [flags] <path...>` | **v0.1** | Runs Passes 1–3 surface/syntax validation over `.md` files or directories (`v0.2` adds Pass 4 template evaluation automatically when `<path>` is a `ContractPackage` or `--template` is set).<br/>Flags: `--format text\|json`, `--strict-warnings`, `--max-errors <n>` | LLM syntax self-repair loop, CI lint gates |
-| `cflko ast [flags] <path>` | **v0.1** | Extracts active islands, runs Passes 1–3, and writes deterministic `FileAST` JSON (`0.1.0`).<br/>Flags: `-o, --output <file>`, `--compact` | Surface AST golden tests, template tooling |
-| `cflko extract [flags] <path>` | **v0.1** | Writes deterministic `ExtractReport` JSON (`SectionSlug`, `Slot`, `Ignore`, `OffsetTable`). | Extractor debugging, editor span tests |
+| `cflko check [flags] <path...>` | **v0.1** | Runs source validation and Passes 1–3 over `.cflko` files or directories (`v0.2` adds Pass 4 template evaluation automatically when `<path>` contains `contract.yaml` or `--template` is set).<br/>Flags: `--format text\|json`, `--strict-warnings`, `--max-errors <n>` | LLM syntax self-repair loop, CI lint gates |
+| `cflko ast [flags] <file.cflko>` | **v0.1** | Validates `<file.cflko>`, runs Passes 1–3, and writes deterministic `FileAST` JSON (`0.1.0`).<br/>Flags: `-o, --output <file>`, `--compact` | Surface AST golden tests, template tooling |
 | `cflko version` | **v0.1** | Prints `cflko` binary version and supported Surface AST / Spec IR schema versions. | Tooling & CI environment checks |
-| `cflko eval [flags] <file-or-dir>` | **v0.2** | Loads a `1..N` file `ContractPackage` (+ `imports`), binds Contract Template forms/verbs, runs `SymbolEnv` type checking, and verifies total `init` & `Init ⊨ Inv`.<br/>Flags: `--template <id>`, `--format text\|json`, `--strict-warnings` | Stage 2/3 contract verification gate |
-| `cflko ir [flags] <file-or-dir>` | **v0.3** | Runs full `cflko eval` pipeline; on `0` errors, writes monomorphized JSON **Spec IR (`0.1.0`)**.<br/>Flags: `-o, --output <file>`, `--compact` | Downstream verification tools, v0.4 emitters |
-| `cflko emit --target <backend> [flags] <file-or-dir>` | **v0.4** | Lowers to `SpecIR`, negotiates capabilities, and writes backend artifacts (or verifies existing artifacts have zero drift when `--check` is set).<br/>Flags: `--target <lean4\|quint\|contracts>`, `-o, --out-dir <dir>`, `--allow-advisory`, `--check` | Formal verification and CI drift pipelines |
+| `cflko eval [flags] <file-or-pkg-dir>` | **v0.2** | Loads a single `.cflko` file or `contract.yaml` `ContractPackage` directory (+ `imports`), binds Contract Template forms/verbs, runs `SymbolEnv` type checking, and verifies total `init` & `Init ⊨ Inv`.<br/>Flags: `--template <id>`, `--format text\|json`, `--strict-warnings` | Stage 2/3 contract verification gate |
+| `cflko ir [flags] <file-or-pkg-dir>` | **v0.3** | Runs full `cflko eval` pipeline; on `0` errors, writes monomorphized JSON **Spec IR (`0.1.0`)**.<br/>Flags: `-o, --output <file>`, `--compact` | Downstream verification tools, v0.4 emitters |
+| `cflko emit --target <backend> [flags] <file-or-pkg-dir>` | **v0.4** | Lowers to `SpecIR`, negotiates capabilities, and writes backend artifacts (or verifies existing artifacts have zero drift when `--check` is set).<br/>Flags: `--target <lean4\|quint\|contracts>`, `-o, --out-dir <dir>`, `--allow-advisory`, `--check` | Formal verification and CI drift pipelines |
 
 ### Exit-Code Contract and Orthogonal SPPF Extension (`v0.3-ext`)
 
-- Exit codes: `0` (valid, or `--check` drift-free), `1` (`CFL-E0xx..E5xx` specification/template error, strict warning, or `--check` drift mismatch), `2` (CLI usage / host I/O error), `3` (`CFL-E601` backend capability mismatch).
+- Exit codes: `0` (valid, or `--check` drift-free), `1` (`CFL-E0xx`–`CFL-E5xx` specification/template error, strict warning, or `--check` drift mismatch), `2` (CLI usage / file I/O error), `3` (`CFL-E601` backend capability mismatch).
 - **Orthogonal SPPF Disambiguation (`v0.3-ext`):** An optional generalized Earley/SPPF chart mode over a relaxed draft grammar (`relaxed_cond` allowing unbracketed mixed `그리고`/`또는` and unbracketed `만약 <cond>,`, capped at `<= 8` canonical candidates) emits `CFL-E302` without blocking `v0.3` `SpecIR` or `v0.4` emitters.
 
 ---
@@ -1157,7 +1082,7 @@ cflko/
 ### Implicit Frame Condition and Backend Semantics
 
 1. **Implicit Frame Preservation (`s'.f = s.f`):** In `state-machine/v1`, any declared state `필드` `f` NOT updated by an `Action{kind: "set", target_field: f}` inside a transition rule's `actions[]` implicitly retains its pre-state value (`s'.f = s.f`). Explicit `유지` (`Action{kind: "keep"}`) documents deliberate frame preservation and enables pure stuttering rules while compiling to the identical frame equality `s'.f = s.f`—preventing both unassigned-variable errors in Quint (`f' = f`) and unconstrained post-state jumps in Lean 4 (`Step s s'`).
-2. **Multi-File Drift Verification (`cflko emit --check`):** Every emitted artifact includes a deterministic header comment recording the `SHA-256` digest over all sorted `SpecIR.source_files[]` contents. Passing `--check` re-runs emission in memory and compares both digest headers and byte contents against `--out-dir`, exiting `1` if any shard drifted.
+2. **Multi-File Drift Verification (`cflko emit --check`):** Every emitted artifact includes a deterministic header comment recording the `SHA-256` digest over all sorted `SpecIR.source_files[]` `.cflko` contents. Passing `--check` re-runs emission in memory and compares both digest headers and byte contents against `--out-dir`, exiting `1` if any `.cflko` shard drifted.
 
 ### Normative `Emitter` Interface and Capability Matrix
 
