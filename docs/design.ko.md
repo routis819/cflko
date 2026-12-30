@@ -255,10 +255,10 @@ L14 | 349    | 만약 [`status`가 `중단됨`이면], `timeout`은 30을 초과
      - 부정 서술격: `(이|가) 아니어야 한다`(`COP_MOD_NEG`), `(이|가) 아니면`(`COP_COND_NEG`), `(이|가) 아니다`(`COP_DECL` → Pass 2 `CFL-E201`).
      - 긍정 서술격: `(이어야|여야) 한다`(`COP_MOD_POS`), `일 수 있다`(`COP_MOD_MAY`), `이면|면`(`COP_COND_POS`), `이다`(`COP_DECL` → Pass 2 `CFL-E201`).
      - 격조사: `으로|로`(`PART_DIR`), `이|가`(`PART_SUBJ`), `은|는`(`PART_TOPIC`), `을|를`(`PART_OBJ`), `와|과`(`PART_COM`).
-   - **독립 활용 서술구 (비어 있지 않은 한글 `<어간>` + 닫힌 어미, 최장 일치):**
-     - 동사 양태 어미: `<어간>해야 한다`(`V_MOD_MUST`), `<어간>하지 않아야 한다`(`V_MOD_MUST_NOT`), `<어간>할 수 있다`(`V_MOD_MAY`), `<어간>하는 것을 권장한다`(`V_MOD_SHOULD`), 그리고 **비양태 평서형 포착 토큰** `<어간>한다`(`V_DECL` — `변경한다`, `반환한다` 등이 Pass 1 `CFL-E104`로 빠지지 않고 Pass 2에서 정확한 `CFL-E201`과 교정 힌트를 방출하도록 보장).
-     - 동사 연결·조건 어미: `<어간>하고`(`V_CONT`), `<어간>하면`(`V_COND`).
-     - 명사+서술격 비교구(`이상`, `이하`, `미만` 등): `<어간>(이|가) 아니어야 한다`(`NOM_MOD_NEG`), `<어간>(이어야|여야) 한다`(`NOM_MOD_POS`), `<어간>이면`(`NOM_COND`).
+   - **독립 활용 서술구 (비어 있지 않은 한글 `<어간>` + 닫힌 어미):**
+     - **무조사 `value_expr` 직후(`AfterValueExpr`) 우선 매칭 (명사 오탐 및 `이하면` 충돌 방지):** 섹션 5 EBNF에서 조사가 결합되지 않은 단독 `value_expr` 토큰(`IDENT`, `INT_LIT`, `BOOL_LIT`, `STR_LIT`) 직후에 독립 한글 어절이 오는 위치는 **`value_expr , NOM_*` 명사+서술격 슬롯이 유일**하며, 반대로 `V_*` 동사구는 항상 조사(`PART_*`) 뒤에 오고 헤더·선언부 `SYMBOL`은 `BOF`/`NL`/`DASH`/`COLON`/`SYMBOL` 뒤에 옵니다. 따라서 스캐너는 다음과 같이 분기합니다.
+       1. **직전 방출 토큰이 무조사 `value_expr`인 경우 (`AfterValueExpr`):** `V_*` 동사 어미보다 **`NOM_*` 명사-서술격 어미 테이블**을 최장 일치로 먼저 적용합니다 — `<어간>(이|가) 아니어야 한다`(`NOM_MOD_NEG`), `<어간>(이어야|여야) 한다`(`NOM_MOD_POS`), `<어간>일 수 있다`(`NOM_MOD_MAY`), `<어간>(이|가) 아니면`(`NOM_COND_NEG`), `<어간>(이면|면)`(`NOM_COND_POS` — ``30 이하면``을 `V_COND` `"이" + "하면"`이 아닌 `Stem: "이하"`로 정확히 분석), `<어간>(이|가) 아니다` | `<어간>이다`(`NOM_DECL` → Pass 2 `CFL-E201`, 예: ``30 이상이다`` / ``30 이상이 아니다``).
+       2. **그 외 모든 위치:** 동사 양태·평서형·연결·조건 어미(`<어간>해야 한다` `V_MOD_MUST`, `<어간>하지 않아야 한다` `V_MOD_MUST_NOT`, `<어간>할 수 있다` `V_MOD_MAY`, `<어간>하는 것을 권장한다` `V_MOD_SHOULD`, 비양태 평서형 포착 `<어간>한다` `V_DECL` → Pass 2 `CFL-E201`, `<어간>하고` `V_CONT`, `<어간>하면` `V_COND`)를 최장 일치로 먼저 매칭한 뒤, 다어절 `NOM_*` 구문(`<어간>(이|가) 아니어야 한다`, `<어간>(이어야|여야) 한다`, `<어간>일 수 있다`, `<어간>(이|가) 아니면`, `<어간>(이|가) 아니다`) 및 `<어간>이면`(`NOM_COND_POS`)을 매칭합니다. 단일 어절 `<어간>이다`와 `<어간>면`을 `AfterValueExpr`에서만 활성화함으로써 ``- 필드 `sensor`: 라이다``나 ``- 필드 `view`: 화면`` 같은 헤더·선언부 명사가 잘못 분리되는 오탐을 원천 차단합니다.
 5. **비예약 구조 `SYMBOL` 및 역할 주어 분리:**
    - `참`/`거짓`은 `BOOL_LIT`, 논리 키워드 `만약`(`KW_IF`)·`그리고`(`KW_AND`)·`또는`(`KW_OR`)은 코어 토큰으로 매칭합니다.
    - 그 외 금지어 필터를 통과한 독립 한글 단어는 비예약 `SYMBOL`로 토큰화하며(`용어`, `정의`, `초기`, `상태`, `규칙`, `불변식`, `필드`, `자연수`), 절의 주어 자리에서 `은/는/이/가`로 끝나는 비백틱 단어(`시스템은`, `서버는`)는 `<역할 SYMBOL> + PART_TOPIC/PART_SUBJ`로 분리합니다.
@@ -274,7 +274,7 @@ L14 | 349    | 만약 [`status`가 `중단됨`이면], `timeout`은 30을 초과
 | **스칼라 리터럴** | `INT_LIT`, `BOOL_LIT`, `STR_LIT` | `-?[0-9]+`, `참` \| `거짓`, `"[^"\r\n]*"` | 부호 있는 정수, 불리언, UTF-8 문자열 상수 |
 | **격조사** | `PART_SUBJ`, `PART_TOPIC`, `PART_OBJ`, `PART_DIR`, `PART_COM` | `이`\|`가`, `은`\|`는`, `을`\|`를`, `으로`\|`로`, `와`\|`과` | SOV 논항 역할을 결정하는 격 표지 |
 | **동사 활용구** | `V_COND`, `V_CONT`, `V_MOD_MUST`, `V_MOD_MUST_NOT`, `V_MOD_MAY`, `V_MOD_SHOULD`, `V_DECL` | `<어간>하면`, `<어간>하고`, `<어간>해야 한다`, `<어간>하지 않아야 한다`, `<어간>할 수 있다`, `<어간>하는 것을 권장한다`, `<어간>한다` | 추출된 `Stem`(`변경`, `유지`, `초과`, `반환`...) + 양태 |
-| **명사-서술격 활용구** | `NOM_COND`, `NOM_MOD_POS`, `NOM_MOD_NEG` | `<어간>이면`, `<어간>(이어야\|여야) 한다`, `<어간>(이\|가) 아니어야 한다` | 추출된 관계 명사 `Stem`(`이상`, `이하`, `미만`...) |
+| **명사-서술격 활용구** | `NOM_COND_POS`, `NOM_COND_NEG`, `NOM_MOD_POS`, `NOM_MOD_NEG`, `NOM_MOD_MAY`, `NOM_DECL` | `<어간>(이면\|면)`, `<어간>(이\|가) 아니면`, `<어간>(이어야\|여야) 한다`, `<어간>(이\|가) 아니어야 한다`, `<어간>일 수 있다`, `<어간>이다`\|`<어간>(이\|가) 아니다` | 추출된 관계 명사 `Stem`(`이상`, `이하`, `미만`...) + 양태/극성 |
 | **부착 서술격** | `COP_COND_POS`, `COP_COND_NEG`, `COP_MOD_POS`, `COP_MOD_NEG`, `COP_MOD_MAY`, `COP_DECL` | `이면`\|`면`, `(이\|가) 아니면`, `(이어야\|여야) 한다`, `(이\|가) 아니어야 한다`, `일 수 있다`, `이다`\|`(이\|가) 아니다` | `value_expr` 직후 결합 서술격 |
 | **문장부호** | `COLON`, `DASH`, `LBRACE`, `RBRACE`, `LBRACK`, `RBRACK`, `COMMA`, `DOT`, `NL` | `:`, `-`, `{`, `}`, `[`, `]`, `,`, `.`, `\n` | 구조적 블록·집합·가드·문장 구분자 |
 
@@ -319,7 +319,7 @@ subj_part        = PART_SUBJ | PART_TOPIC ;
 pred_chain       = { cont_pred , [ subject_ref ] } , final_pred ;
 cont_pred        = verbal_args , V_CONT ;
 final_pred       = verbal_args , ( V_MOD_MUST | V_MOD_MUST_NOT | V_MOD_MAY | V_MOD_SHOULD | V_DECL )
-                 | value_expr  , ( NOM_MOD_POS | NOM_MOD_NEG )
+                 | value_expr  , ( NOM_MOD_POS | NOM_MOD_NEG | NOM_MOD_MAY | NOM_DECL )
                  | value_expr  , ( COP_MOD_POS | COP_MOD_NEG | COP_MOD_MAY | COP_DECL ) ;
 
 verbal_args      = [ value_expr , PART_OBJ ] , [ value_expr , PART_COM ] , [ value_expr , PART_DIR ] ;
@@ -333,7 +333,7 @@ disj_cond        = primary_cond , KW_OR  , primary_cond , { KW_OR  , primary_con
 
 atomic_cond      = subject_ref , cond_predicate ;
 cond_predicate   = verbal_args , V_COND
-                 | value_expr  , NOM_COND
+                 | value_expr  , ( NOM_COND_POS | NOM_COND_NEG )
                  | value_expr  , ( COP_COND_POS | COP_COND_NEG ) ;
 
 value_expr       = IDENT | scalar_lit ;
@@ -397,7 +397,7 @@ flowchart TD
 
     subgraph V01Surface["v0.1 템플릿 비종속 표면 체커 (Passes 1-3)"]
         P1["Pass 1: 렉서, # 주석, NL 축약, 어미 분리 및 금지어 린트 (E1xx)"]
-        P2["Pass 2: 양태, V_DECL/COP_DECL 포착, 마침표, 괄호 및 E205 연쇄 린트 (E2xx)"]
+        P2["Pass 2: 양태, V_DECL/NOM_DECL/COP_DECL 포착, 마침표, 괄호 및 E205 린트 (E2xx)"]
         P3{"Pass 3: 블록 복구 미바인딩 표면 CFG 파서 (E3xx)"}
     end
 
@@ -429,7 +429,7 @@ flowchart TD
 | `CFL-E102` | Pass 1 (`v0.1`) | `error` | 빈 백틱 식별자 (```` `` ````). |
 | `CFL-E103` | Pass 1 (`v0.1`) | `error` | 금지된 모호·재량·열린 열거 표현 탐지 (`적절히`, `빠르게`, `등이`, `필요 시` 등). |
 | `CFL-E104` | Pass 1 (`v0.1`) | `error` | 인식할 수 없는 문자 또는 잘못된 숫자·문장부호 시퀀스. |
-| `CFL-E201` | Pass 2 (`v0.1`) | `error` | 비양태 평서형 토큰(`V_DECL` `<어간>한다` 또는 `COP_DECL` `~이다`/`~아니다`)으로 문장 종결. |
+| `CFL-E201` | Pass 2 (`v0.1`) | `error` | 비양태 평서형 토큰(`V_DECL` `<어간>한다`, `NOM_DECL` `<어간>이다`/`<어간>(이\|가) 아니다`, 또는 `COP_DECL` `~이다`/`~아니다`)으로 문장 종결. |
 | `CFL-E202` | Pass 4b (`v0.2`) | `error` | 순수 단언 블록(`cflko/base`의 `불변식` 또는 `state-machine/v1`의 `초기 상태`)에 허용/권고 양태(`MAY` 또는 `SHOULD`) 사용. |
 | `CFL-E203` | Pass 2 (`v0.1`) | `error` | 절 문장 끝 마침표(`.`) 누락. |
 | `CFL-E204` | Pass 2 (`v0.1`) | `error` | `.cflko` 파일 내부 `{`/`}` 또는 `[`/`]` 괄호 불균형. |
@@ -741,7 +741,7 @@ classDiagram
 ### 평가 완료 계약의 정규 Spec IR 로어링 규칙
 
 1. **임포트된 `glossary/v1` 타입 인라이닝(Monomorphization):** `glossary/v1` 패키지에서 임포트되어 계약의 `fields`가 참조하는 모든 `상태`·`열거형` 선언은 원본 `.cflko` 파일 경로(`TypeDecl.span.file`)를 보존한 채 `SpecIR.types`(`kind: "state_enum"`)에 인라이닝되며, 기여한 용어집 및 샤드 `.cflko` 경로 전체가 사전순 `SpecIR.source_files[]`에 기록되어 백엔드가 단일 IR 파일만으로 완전 동작합니다.
-2. **타입 및 연산자 정규화:** `자연수` → `"Nat"`, `정수` → `"Int"`, `불리언` → `"Bool"`, `문자열` → `"String"`, `초과` → `">"`, `이상` → `">="`, `이하` → `"<="`, `미만` → `"<"`, 긍정 서술격 → `"=="`, 부정 서술격 → `"!="`, 부정 수치 단언 → `unary "not"`, `그리고` → `"and"`, `또는` → `"or"`.
+2. **타입 및 연산자 정규화:** `자연수` → `"Nat"`, `정수` → `"Int"`, `불리언` → `"Bool"`, `문자열` → `"String"`, `초과` → `">"`, `이상` → `">="`, `이하` → `"<="`, `미만` → `"<"`, 긍정 서술격 → `"=="`, 부정 서술격 → `"!="`, 부정 수치 조건·단언(`NOM_COND_NEG` / `NOM_MOD_NEG`) → `unary "not"`, `그리고` → `"and"`, `또는` → `"or"`.
 3. **불변식 이중 부정 금지:** `InvariantDecl.consequent`에 이미 부정 극성이 완전히 반영되어 있으므로 에미터는 `modality == "MUST_NOT"`일 때 추가 부정을 적용하지 않고 `antecedent => consequent`를 그대로 평가합니다.
 4. **규칙 종류·액션·Capability 및 빈 배열 직렬화:** `"MUST"`/`"MAY"` → `"transition"`, `"MUST_NOT"` → `"prohibition"`(`len(actions) == 1`), `"SHOULD"` → `"advisory"`; `"변경"` → `"set"`, `"유지"` → `"keep"`; 모든 빈 최상위 슬라이스는 `null`이 아닌 `[]`로 직렬화합니다.
 
