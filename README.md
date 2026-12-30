@@ -4,7 +4,7 @@
 
 **cflko** is a Korean specification language subset, template-neutral Surface AST parser, and contract template evaluator that brings Context-Free Language (CFL) rigor to Korean technical specifications authored in dedicated `.cflko` files. It bridges the gap between human-readable Korean agreements—across single `.cflko` files or multi-file specification packages—and deterministic formal verification backends (such as Lean 4, Quint, and contract test generators).
 
-> **Core Idea:** Let humans and LLM agents brainstorm freely in natural Korean, formalize clauses in standalone `.cflko` files parsed into a **template-neutral Unbound Surface AST** (`v0.1`), bind domain forms and evaluate `1..N` `.cflko` shards against a **Contract Template** (`v0.2`), and compile evaluated contracts into a backend-neutral **Spec IR** (`v0.3`) for formal verifiers (`v0.4`).
+> **Core Idea:** Let humans and LLM agents brainstorm freely in natural Korean, formalize clauses in standalone `.cflko` files parsed into a **template-neutral Unbound Surface AST** (`v0.1`), bind universal types, comparisons, declarations (`define`), and mutations (`set!`) in the **`cflko/base` prelude** before evaluating `1..N` `.cflko` shards against a **Contract Template** (`v0.2`), and compile evaluated contracts into a backend-neutral **Spec IR** (`v0.3`) for formal verifiers (`v0.4`).
 
 ---
 
@@ -15,7 +15,7 @@ Natural language specifications—especially in Korean—suffer from omission, b
 `cflko` sits in the middle as a **verifiable, human-auditable contract**:
 - **For humans & non-programmers:** Reads like structured Korean in clean `.cflko` files, making it possible to review and sign off on requirements without reading proof scripts or code.
 - **For LLM agents:** Provides a strict, machine-checkable target with structured JSON diagnostics (`--format json`) mapped 1:1 to `.cflko` file coordinates for fast self-repair loops.
-- **For engineers:** Separates **Korean structural syntax (`v0.1` Unbound Surface AST)** from **domain form vocabulary & multi-file Contract Templates (`v0.2`)**—much like Lisp/Elixir separate syntax trees from special-form binding—so new contract templates never require modifying the core Korean lexer or parser.
+- **For engineers:** Follows Scheme's 3-tier progression (`read` → `(scheme base)` → domain macros), separating **Korean structural syntax (`v0.1` Unbound Surface AST)** from the **preempted `cflko/base` standard vocabulary** and **branching multi-file Contract Templates (`v0.2`)** so new contract templates reuse core types/relations/definitions automatically without modifying the Korean lexer or parser.
 
 ---
 
@@ -38,7 +38,7 @@ To avoid both the "writing cost paradox" of full-blown Controlled Natural Langua
 - **Backtick Operand Isolation:** Domain variable and variant operands are wrapped in backticks (`` `timeout` ``, `` `Status` ``, `` `중단됨` ``), eliminating Hangul morphological boundary ambiguity (such as `길`+`이면` vs. `길이`+`면` = `길이면`) without an NLP POS tagger.
 - **Closed Grammatical Spine, Open Form Symbols (`ast.Symbol`):**
   - Core syntax fixes punctuation (`:`, `-`, `{}`, `[]`, `,`, `.`), logical guards (`만약 [ ... ],`, `그리고`, `또는`), grammatical-role particles (`은/는/이/가`, `을/를`, `으로/로`), regular `하다`-verb and `이다/아니다`-copula modal suffixes (`~해야 한다`, `~하지 않아야 한다`, `~할 수 있다`, `~하는 것을 권장한다`, `~하고`, `~하면`, `~이면`), and the forbidden vague-word catalog (`적절히`, `빠르게`, `등`).
-  - Block headers (`용어 정의`, `초기 상태`, `규칙`, `불변식`), declaration tags (`상태`, `필드`), type names (`자연수`), role subjects (`시스템`), and verb/relation stems (`변경`, `유지`, `초과`, `이상`) parse as unreserved **`ast.Symbol`** identifiers in `v0.1` and receive their formal semantics during **`v0.2` Contract Template evaluation**.
+  - Block headers (`용어 정의`, `초기 상태`, `규칙`, `불변식`), declaration tags (`상태`, `열거형`, `필드`), type names (`자연수`), role subjects (`시스템`), and verb/relation stems (`변경`, `유지`, `초과`, `이상`) parse as unreserved **`ast.Symbol`** identifiers in `v0.1`. In `v0.2`, universal primitives (`자연수`, `초과`, `이상`, `용어 정의`, `상태`/`열거형`, `필드`, `변경`, `유지`, `불변식`) are preempted once by the **`cflko/base` prelude**, while template-specific structures (`초기 상태`, `규칙`, `시스템`) bind in branching **Contract Templates** (`glossary/v1`, `state-machine/v1`, ...).
 
 ---
 
@@ -77,10 +77,10 @@ To avoid both the "writing cost paradox" of full-blown Controlled Natural Langua
       │  2. RFC 2119 KO modality, declarative catch & bracket lint (CFL-E2xx)
       │  3. Template-neutral CFG parser -> Unbound Surface AST (CFL-E3xx)
       ▼
-[ContractPackage Unifier, Form Binder & Template Evaluator]  (v0.2)
+[ContractPackage, cflko/base Prelude & Template Evaluator]  (v0.2)
       │  • Unify 1..N *.cflko shards (contract.yaml) + glossary/v1 imports
-      │  • Bind special forms (용어 정의, 초기 상태, 규칙, 불변식) & verb valencies
-      │  • Run SymbolEnv type checking (CFL-E4xx), total-init & Init ⊨ Inv eval (CFL-E5xx)
+      │  • Preempt cflko/base types (자연수..), relations (초과/이상..), define & set! (CFL-E4xx)
+      │  • Branch into Contract Template (glossary/v1 | state-machine/v1 | ...) & Init ⊨ Inv eval (CFL-E5xx)
       ▼
 [Typed Spec IR (JSON v0.1.0, Monomorphized Types)]  (v0.3)
       │
@@ -94,7 +94,7 @@ To avoid both the "writing cost paradox" of full-blown Controlled Natural Langua
 ## Roadmap
 
 - [ ] **v0.1 (Unbound Surface AST & Surface Linter):** UTF-8 `.cflko` source loader (`CFL-E001`–`CFL-E002`), regular suffix-splitting Korean lexer & forbidden-word linter, template-neutral CFG Surface AST parser (`FileAST`, `BlockNode`, `DeclNode`, `ClauseNode`, `CondExpr`), and CLI (`cflko ast`, syntax-level `cflko check --format json`, `cflko version`).
-- [ ] **v0.2 (Form Binding, `SymbolEnv` Type Checker & Multi-File Contract Templates):** `SymbolEnv` type checker, `1..N` `.cflko` file `ContractPackage` unification (`contract.yaml`), acyclic `imports` DAG, built-in Contract Templates (`state-machine/v1`, `glossary/v1`), total concrete `init` completeness, and Go `Init ⊨ Inv` base-case evaluator (`cflko eval`).
+- [ ] **v0.2 (`cflko/base` Prelude, `SymbolEnv` Type Checker & Multi-File Contract Templates):** Preempted `cflko/base` vocabulary & `SymbolEnv` type checker, `1..N` `.cflko` file `ContractPackage` unification (`contract.yaml`), acyclic `imports` DAG, branching Contract Templates (`glossary/v1`, `state-machine/v1`), total concrete `init` completeness, and Go `Init ⊨ Inv` base-case evaluator (`cflko eval`).
 - [ ] **v0.3 (Typed Spec IR & Orthogonal SPPF Ambiguity Repair):** Self-contained JSON **Spec IR (`0.1.0`)** lowering with imported `glossary/v1` type monomorphization (`cflko ir`), plus optional SPPF chart-parser ambiguity candidate generation (`CFL-E302`).
 - [ ] **v0.4 (Formal Verification Emitters & Drift Check):** Capability-negotiated formal emitters (`LeanEmitter`, `QuintEmitter`, `ContractTestEmitter`) with implicit frame preservation and `cflko emit --check` multi-file `SHA-256` drift detection.
 

@@ -4,14 +4,14 @@
 
 > **Document Status:** Pre-Implementation Architectural & Normative v0.1 Specification  
 > **Target Module:** `github.com/routis819/cflko` (Go)  
-> **Milestone Scope:** Normative `v0.1` Unbound Surface AST Core + Architectural Blueprints for `v0.2` Form Binding & Multi-File Contract Templates, `v0.3` Spec IR (`0.1.0`), and `v0.4` Formal Emitters
+> **Milestone Scope:** Normative `v0.1` Unbound Surface AST Core + Architectural Blueprints for `v0.2` `cflko/base` Prelude & Multi-File Contract Templates, `v0.3` Spec IR (`0.1.0`), and `v0.4` Formal Emitters
 
-**cflko** is a Context-Free Language (CFL) subset, template-neutral Surface AST parser, and contract template evaluation toolchain for Korean technical specifications authored in dedicated `.cflko` source files. Much as Lisp/Scheme separate the syntactic reader from special-form expansion—or as Elixir and Rhombus parse block/call structures into an **Unbound Surface AST** before binding `def` or domain forms—`cflko` parses `.cflko` Korean clauses into a deterministic **Unbound Surface AST** (`v0.1`), binds domain forms (`용어 정의`, `초기 상태`, `규칙`, `불변식`), types, and multi-file shards inside the **Contract Template Evaluator** (`v0.2`), lowers evaluated contracts into a canonical **Spec IR** (`v0.3`), and emits formal verification models or contract tests (`v0.4`).
+**cflko** is a Context-Free Language (CFL) subset, template-neutral Surface AST parser, and contract template evaluation toolchain for Korean technical specifications authored in dedicated `.cflko` source files. Much as Scheme separates its syntactic `read` phase from the `(scheme base)` standard library (`define`, `let`, `set!`, `>`, `>=`) and downstream domain macros—or as Elixir and Rhombus parse block/call structures into an **Unbound Surface AST** before binding core and domain forms—`cflko` parses `.cflko` Korean clauses into a deterministic **Unbound Surface AST** (`v0.1`), preempts universal types, mathematical comparisons, declarations, and state-mutation primitives in the **`cflko/base` Prelude & `SymbolEnv` Type Checker** before evaluating domain forms (`초기 상태`, `규칙`, `시스템`) across multi-file shards in the **Contract Template Evaluator** (`v0.2`), lowers evaluated contracts into a canonical **Spec IR** (`v0.3`), and emits formal verification models or contract tests (`v0.4`).
 
 This document serves two distinct engineering roles:
 
 1. **Normative v0.1 Implementation Blueprints (Sections 3–6, 9):** Defines UTF-8 `.cflko` source validation and single-pass `SourceSpan` coordinate tracking (`CFL-E001`–`CFL-E002`), lexical tokenization with backtick operand isolation, closed regular `하다`/copula inflectional suffix splitting over open `ast.Symbol` stems, formal template-neutral EBNF grammar (`BlockNode`, `DeclNode`, `ClauseNode`, `CondExpr`), deterministic JSON output schemas (`ast`, `check`), and the `v0.1` 3-pass surface checker (`CFL-E0xx`–`CFL-E3xx`).
-2. **Architectural Extension Contracts (Sections 1–2, 7–8, 10):** Establishes the 4-stage human-in-the-loop trust model, `v0.2` Contract Template special-form/verb-valency binding, `SymbolEnv` type checking (`CFL-E4xx`), and multi-file `ContractPackage` evaluation (`contract.yaml`, `state-machine/v1`, `glossary/v1`, `CFL-E5xx`), `v0.3` monomorphized JSON **Spec IR (`0.1.0`)** and orthogonal SPPF ambiguity repair, and `v0.4` capability-negotiated formal emitters with implicit frame conditions and `--check` drift verification.
+2. **Architectural Extension Contracts (Sections 1–2, 7–8, 10):** Establishes the 4-stage human-in-the-loop trust model, `v0.2` `cflko/base` prelude preemption & `SymbolEnv` type checking (`CFL-E4xx`) feeding branching Domain Contract Templates (`contract.yaml`, `glossary/v1`, `state-machine/v1`, `CFL-E5xx`), `v0.3` monomorphized JSON **Spec IR (`0.1.0`)** and orthogonal SPPF ambiguity repair, and `v0.4` capability-negotiated formal emitters with implicit frame conditions and `--check` drift verification.
 
 ---
 
@@ -23,7 +23,7 @@ This document serves two distinct engineering roles:
 4. [Lexical Model and Forbidden-Word Catalog](#4-lexical-model-and-forbidden-word-catalog)
 5. [Formal v0.1 Unbound Surface Grammar and Korean Modality](#5-formal-v01-unbound-surface-grammar-and-korean-modality)
 6. [Surface Checker Pipeline, Diagnostics, and Repair Loop](#6-surface-checker-pipeline-diagnostics-and-repair-loop)
-7. [Multi-File Contract Packages, Form Binding, and Template Evaluation](#7-multi-file-contract-packages-form-binding-and-template-evaluation)
+7. [Multi-File Contract Packages, Base Prelude, and Template Evaluation](#7-multi-file-contract-packages-base-prelude-and-template-evaluation)
 8. [Typed Spec IR Schema and Lowering](#8-typed-spec-ir-schema-and-lowering)
 9. [Go Package Layout, CLI Specification, and Parse-Forest Extension](#9-go-package-layout-cli-specification-and-parse-forest-extension)
 10. [Formal Verification Emitters and Capability Negotiation](#10-formal-verification-emitters-and-capability-negotiation)
@@ -74,15 +74,15 @@ flowchart TD
 
 1. **First-Class `.cflko` Source Artifacts:** Just as `.go`, `.cue`, or `.lean` files separate executable definitions from `.md` design prose, `cflko` compiles dedicated `.cflko` files (with `# ...` line comments for inline notes). Companion `.md` documents may explain background rationale or link to `.cflko` files, ensuring surrounding prose and Markdown headings can never leak implicit state into formal semantics.
 2. **Zero Silent Coercion:** The compiler never guesses missing subjects, operator precedence across mixed `그리고`/`또는` clauses, unknown template form names, uninitialized state fields, or undeclared state variants. Every violation produces an explicit `CFL-E*` diagnostic mapped to exact `.cflko` file coordinates.
-3. **Open Domain Forms Over a Closed Grammatical Spine:** `cflko` fixes Korean's logical delimiters, particles, and RFC 2119 modal suffixes once in `v0.1`, while delegating domain block names, declaration kinds, primitive types, and verb vocabularies to explicit `v0.2` Contract Templates.
+3. **Closed Grammatical Spine, Preempted `cflko/base` Prelude, and Open Domain Templates:** `cflko` fixes Korean's logical delimiters, particles, and RFC 2119 modal suffixes once in `v0.1`, preempts universal types, mathematical comparisons, declarations (`define`), and state-mutation primitives (`set!`) in `v0.2`'s immutable `cflko/base` prelude, and delegates contract section layouts, domain verbs/actors, and completeness obligations to branching `v0.2` Contract Templates.
 
 ---
 
 ## 2. Layered System Architecture
 
-If `v0.1` hardcoded domain keywords such as `용어 정의`, `초기 상태`, `규칙`, `불변식`, `상태`, `필드`, or `변경` directly into its lexer and CFG, adding a new Contract Template (for example, an API pre/postcondition template with `사전 조건:`, `사후 조건:`, `- 입력`, and `~반환해야 한다`) would require modifying the core Korean lexer and parser every time.
+If `v0.1` hardcoded domain keywords such as `초기 상태`, `규칙`, `사전 조건`, or `반환` directly into its lexer and CFG, adding a new Contract Template would require modifying the core Korean lexer and parser every time. Conversely, if every Contract Template had to redefine universal concepts such as `자연수` (`Nat`), `초과` (`>`), `이상` (`>=`), `용어 정의` (`define`), or `변경` (`set!`), templates would duplicate type-checking logic and risk assigning divergent meanings to standard Korean mathematical and structural terms.
 
-`cflko` enforces the Open-Closed Principle across four clean layers aligned 1:1 with milestones `v0.1`–`v0.4`: **Layer 1 (`v0.1`)** parses `.cflko` files into a **template-neutral Unbound Surface AST** where form tags, type names, role subjects, and verb stems are unreserved `ast.Symbol` identifiers; **Layer 2 (`v0.2`)** unifies `1..N` `.cflko` shards into a `ContractPackage` and evaluates those symbols against a **Contract Template's form, valency, `SymbolEnv` type, and completeness rules**.
+`cflko` resolves both problems across four clean layers aligned 1:1 with milestones `v0.1`–`v0.4`: **Layer 1 (`v0.1`)** parses `.cflko` files into a **template-neutral Unbound Surface AST** over unreserved `ast.Symbol` identifiers; **Layer 2 (`v0.2`)** unifies `1..N` `.cflko` shards into a `ContractPackage`, binds universal primitives and types through the immutable **`cflko/base` Prelude & `SymbolEnv` Type Checker**, and then branches into the active **Domain Contract Template** (`glossary/v1`, `state-machine/v1`, or future templates such as `api-contract/v1`).
 
 ### Diagram 2: v0.1–v0.4 4-Layer System Architecture
 
@@ -96,10 +96,11 @@ flowchart TD
         UAST["Unbound Surface AST Over ast.Symbol (cflko ast)"]
     end
 
-    subgraph Layer2["Layer 2: ContractPackage, Form Binder & Template Evaluator (v0.2)"]
+    subgraph Layer2["Layer 2: ContractPackage, cflko/base Prelude & Template Evaluator (v0.2)"]
         PKG["ContractPackage Loader & Unifier (contract.yaml, 1..N .cflko Shards, Imports DAG)"]
-        FORM["Template Form & Verb-Valency Binder (state-machine/v1, glossary/v1)"]
-        TYP["SymbolEnv Type Checker & Concrete Base-Case Evaluator (Init satisfies Inv)"]
+        BASE["cflko/base Prelude & SymbolEnv Type Checker (Types, Relations, define/set!)"]
+        TMPL["Domain Contract Templates (glossary/v1 | state-machine/v1 | Future Templates)"]
+        EVAL["Completeness & Concrete Base-Case Evaluator (Init satisfies Inv)"]
     end
 
     subgraph Layer3["Layer 3: Canonical Intermediate Representation (v0.3)"]
@@ -118,9 +119,10 @@ flowchart TD
     MODL --> PAR
     PAR --> UAST
     UAST --> PKG
-    PKG --> FORM
-    FORM --> TYP
-    TYP --> IR
+    PKG --> BASE
+    BASE --> TMPL
+    TMPL --> EVAL
+    EVAL --> IR
     IR --> NEG
     NEG --> LEAN
     NEG --> QUINT
@@ -129,16 +131,16 @@ flowchart TD
 
 ### Architectural Separation Principles
 
-- **Unbound Surface AST vs. Special-Form Binding (Layer 1 → Layer 2 Boundary):** We use the compiler term **Unbound Surface AST** (analogous to Elixir's Quoted AST or Rhombus's Shrubbery rather than Lisp's homoiconic `datum`). At Layer 1, `"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, and `"이상"` are plain `ast.Symbol` values occupying structurally delimited positions. Layer 2 binds them against the active Contract Template's vocabulary and builds the `SymbolEnv`.
+- **3-Stage Binding Progression (`Unbound Surface AST` → `cflko/base` Prelude → Domain Contract Template):** Inspired by Scheme's separation of `read`, `(scheme base)`, and domain macros (and Elixir's Quoted AST), Layer 1 treats `"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"열거형"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, and `"이상"` uniformly as `ast.Symbol` values. At Layer 2, **`cflko/base`** preempts universal primitive types (`자연수`, `정수`, `불리언`, `문자열`), mathematical comparisons (`초과`, `이상`, `이하`, `미만`), core ontology forms (`용어 정의`, `상태`/`열거형`, `필드`), core state-mutation primitives (`변경`, `유지`), and standard pure-assertion invariants (`불변식`) with a strict **No-Shadowing Invariant**, after which the selected **Domain Contract Template** binds template-specific section forms (`초기 상태`, `규칙`), effect permissions, actors (`시스템`), and completeness rules.
 - **Why Operands Keep Backticks while Structural Tags Do Not:** In operand positions, unquoted Korean nouns create genuine morphological ambiguity before copula suffixes—for example, standard Korean **`길이면`** splits both as **`길` ("path", consonant-final) + `이면`** and as **`길이` ("length", vowel-final) + `면`**. Wrapping domain operands in backticks (`` `길`이면 `` vs. `` `길이`면 ``) eliminates operand boundary ambiguity completely, whereas block headers (`... :`), declaration tags (``- <tag> `name`:``), and regular `하다`-verb stems (`<stem> + 해야 한다`) are delimited by punctuation or closed inflectional endings with zero ambiguity.
-- **Physical `.cflko` File vs. Logical `ContractPackage` Decoupling (Layer 2):** Surface AST parsing runs statelessly per `.cflko` file (`v0.1`), while Template Evaluation runs over a `ContractPackage` unifying `1..N` sharded `.cflko` files (`v0.2`).
+- **Physical `.cflko` File vs. Logical `ContractPackage` Decoupling (Layer 2):** Surface AST parsing runs statelessly per `.cflko` file (`v0.1`), while `cflko/base` `SymbolEnv` construction and Template Evaluation run over a `ContractPackage` unifying `1..N` sharded `.cflko` files (`v0.2`).
 
 ### Milestone Capability Progression (`v0.1`–`v0.4`)
 
 | Milestone | Primary Engineering Goal | Core Packages Delivered | CLI Surface Added |
 | :--- | :--- | :--- | :--- |
 | **v0.1** | **Unbound Surface AST Core & Surface Linter:** Validate UTF-8 `.cflko` source files, split regular `하다`/copula suffixes, flag forbidden words & non-modal endings (`CFL-E0xx`–`CFL-E3xx`), and emit Unbound Surface AST & JSON diagnostics. | `span`, `diag`, `token`, `lexer`, `ast`, `parser`, `checker` | `cflko check`, `cflko ast`, `cflko version` |
-| **v0.2** | **Form Binding, `SymbolEnv` Type Checker & Multi-File Contract Templates:** Unify `1..N` `.cflko` package shards via `contract.yaml`, resolve `glossary/v1` `imports`, bind `state-machine/v1` forms/verbs, run `SymbolEnv` type checks (`CFL-E4xx`), and verify total `init` & `Init ⊨ Inv` (`CFL-E5xx`). | `types`, `pkg`, `template`, `eval` | `cflko eval` (and package-aware `cflko check`) |
+| **v0.2** | **`cflko/base` Prelude, `SymbolEnv` Type Checker & Multi-File Contract Templates:** Unify `1..N` `.cflko` shards via `contract.yaml`, resolve `glossary/v1` `imports`, bind `cflko/base` types/relations/forms (`CFL-E4xx`), and evaluate `state-machine/v1` blocks, total `init`, & `Init ⊨ Inv` (`CFL-E5xx`). | `types`, `pkg`, `template`, `eval` | `cflko eval` (and package-aware `cflko check`) |
 | **v0.3** | **Typed Spec IR & Orthogonal SPPF Disambiguation:** Lower evaluated contracts (inlining imported `glossary/v1` types) into canonical JSON **Spec IR (`0.1.0`)**; optionally add SPPF chart ambiguity repair (`CFL-E302`). | `ir` (+ optional SPPF `ParseForest` in `parser`) | `cflko ir` |
 | **v0.4** | **Formal Emitters, Frame Conditions & Drift Check:** Negotiate capabilities (`CFL-E601`), enforce implicit frame preservation (`s'.f = s.f`), verify `SHA-256` drift (`--check`), and emit Lean 4 / Quint / contract tests. | `emit` (`lean4`, `quint`, `contracts`) | `cflko emit` |
 
@@ -402,9 +404,9 @@ Each `ItemNode` carries `"kind": "block" | "decl" | "clause"`, preserving unquot
 
 > **Specification Tier:** Normative `v0.1` Surface Pipeline (`Passes 1–3`) + `v0.2`–`v0.4` Unified Diagnostic Catalog
 
-In `v0.1`, `cflko check` runs **source validation plus Passes 1–3** (UTF-8/control-byte & non-empty validation, lexical/forbidden-word/suffix scanning, RFC 2119 modality & declarative catch linting, and Unbound Surface CFG parsing) per `.cflko` file. Once `v0.2` adds `internal/types` and `internal/template`, `cflko eval` (and package-aware `cflko check`) runs **Pass 4** (Form Binding, `SymbolEnv` type checking, completeness, and base-case evaluation) using the identical `CheckReport` JSON envelope.
+In `v0.1`, `cflko check` runs **source validation plus Passes 1–3** (UTF-8/control-byte & non-empty validation, lexical/forbidden-word/suffix scanning, RFC 2119 modality & declarative catch linting, and Unbound Surface CFG parsing) per `.cflko` file. Once `v0.2` adds `internal/types` (`cflko/base` prelude) and `internal/template`, `cflko eval` (and package-aware `cflko check`) runs **Pass 4a (`cflko/base` Prelude & `SymbolEnv` Type Check)** followed by **Pass 4b (Domain Contract Template Schema, Completeness & Base-Case Evaluation)** using the identical `CheckReport` JSON envelope.
 
-### Diagram 5: `v0.1` Surface AST Passes (1–3) Feeding `v0.2` Form & Type Evaluation (Pass 4)
+### Diagram 5: `v0.1` Surface AST Passes (1–3) Feeding `v0.2` `cflko/base` & Template Evaluation (Pass 4)
 
 ```mermaid
 flowchart TD
@@ -416,8 +418,9 @@ flowchart TD
         P3{"Pass 3: Block-Recovering Unbound Surface CFG Parser (E3xx)"}
     end
 
-    subgraph V02Eval["v0.2 Contract Template & SymbolEnv Evaluator (Pass 4)"]
-        P4["Pass 4: Form/Valency Binding, SymbolEnv Types (E4xx) & Completeness/Eval (E5xx)"]
+    subgraph V02Eval["v0.2 cflko/base Prelude & Contract Template Evaluator (Pass 4)"]
+        P4A["Pass 4a: cflko/base Prelude Binding & SymbolEnv Type Check (E4xx)"]
+        P4B["Pass 4b: Domain Template Block/Effect Gate & Completeness/Eval (E202, E5xx)"]
     end
 
     UAST["Unbound Surface AST (FileAST / cflko ast)"]
@@ -428,8 +431,9 @@ flowchart TD
     P2 -->|"Tokens + any CFL-E2xx"| P3
     P3 -->|"trees == 0 or >= 2"| OUT
     P3 -->|"trees == 1"| UAST
-    UAST --> P4
-    P4 --> OUT
+    UAST --> P4A
+    P4A --> P4B
+    P4B --> OUT
 ```
 
 ### Normative `CFL-E*` Diagnostic Code Catalog
@@ -443,19 +447,19 @@ flowchart TD
 | `CFL-E103` | Pass 1 (`v0.1`) | `error` | Forbidden vague, discretionary, or open-ended qualifier detected (`적절히`, `빠르게`, `등이`, `필요 시`, etc.). |
 | `CFL-E104` | Pass 1 (`v0.1`) | `error` | Unrecognized token character or malformed numeric/punctuation sequence. |
 | `CFL-E201` | Pass 2 (`v0.1`) | `error` | Clause ends with non-modal declarative token (`V_DECL` `<Stem>한다` or `COP_DECL` `~이다`/`~아니다`). |
-| `CFL-E202` | Pass 4 (`v0.2`) | `error` | Template assertion form (`초기 상태` / `불변식`) uses permissive/advisory modality (`MAY` or `SHOULD`). |
+| `CFL-E202` | Pass 4b (`v0.2`) | `error` | Pure assertion block (`불변식` in `cflko/base`, or `초기 상태` in `state-machine/v1`) uses permissive/advisory modality (`MAY` or `SHOULD`). |
 | `CFL-E203` | Pass 2 (`v0.1`) | `error` | Missing sentence-final period (`.`) terminating a clause statement. |
 | `CFL-E204` | Pass 2 (`v0.1`) | `error` | Unbalanced `{` / `}` or `[` / `]` delimiter inside a `.cflko` file. |
 | `CFL-E205` | Pass 2 (`v0.1`) | `error` | Multi-predicate chaining (`~하고`) combined with prohibitive `MUST_NOT` ending (`~하지 않아야 한다`). |
 | `CFL-E301` | Pass 3 (`v0.1`) | `error` | Unbound Surface CFG syntax error (`0` derivations), including unquoted operands, missing `만약 [...]`, or ungrouped mixed `그리고`/`또는`. |
 | `CFL-E302` | Pass 3 (`v0.3-ext`) | `error` | Structural ambiguity (`>= 2` parse trees in generalized SPPF draft mode); populates `candidates`. |
-| `CFL-E401` | Pass 4 (`v0.2`) | `error` | Duplicate type, field, or `CLAUSE_ID` (with `related` span on cross-file collisions); duplicate variant; or variant/field collision. |
-| `CFL-E402` | Pass 4 (`v0.2`) | `error` | Undeclared `필드`, `상태` type, primitive type symbol, or role subject in the active `SymbolEnv`. |
-| `CFL-E403` | Pass 4 (`v0.2`) | `error` | Undeclared enum variant for the target/subject field's declared `상태` type. |
-| `CFL-E404` | Pass 4 (`v0.2`) | `error` | Type or verb-valency mismatch (e.g., numeric relation on enum, field type mismatch, negative `Int` on `Nat`, or missing `으로/로` argument on `변경`). |
-| `CFL-E405` | Pass 4 (`v0.2`) | `error` | Duplicate target `필드` modified or kept more than once in a single atomic rule predicate chain. |
+| `CFL-E401` | Pass 4a (`v0.2`) | `error` | Duplicate type, field, or `CLAUSE_ID` (with `related` span on cross-file collisions); duplicate variant; variant/field collision; or shadowing of a `cflko/base` reserved symbol. |
+| `CFL-E402` | Pass 4a (`v0.2`) | `error` | Undeclared `필드`, `상태`/`열거형` type, primitive type symbol, or role subject in the active `SymbolEnv`. |
+| `CFL-E403` | Pass 4a (`v0.2`) | `error` | Undeclared enum variant for the target/subject field's declared `상태`/`열거형` type. |
+| `CFL-E404` | Pass 4a (`v0.2`) | `error` | Type or `cflko/base` / template verb-valency mismatch (e.g., numeric relation on enum, field type mismatch, negative `Int` on `Nat`, or missing `으로/로` argument on `변경`). |
+| `CFL-E405` | Pass 4a (`v0.2`) | `error` | Duplicate target `필드` modified or kept more than once in a single atomic predicate chain. |
 | `CFL-E501` | Package (`v0.2`) | `error` | Missing or invalid `contract.yaml` metadata, unknown template ID, or cyclic cross-package `imports`. |
-| `CFL-E502` | Template (`v0.2`) | `error` | Unknown block/declaration form tag (`용어정의` typo), top-level item outside required block, unbound verb stem (`설정`), or missing `CLAUSE_ID`. |
+| `CFL-E502` | Pass 4b (`v0.2`) | `error` | Unknown/disallowed block or declaration tag (`용어정의` typo, `불변식` in `glossary/v1`), top-level item outside a block, `Mutate`-effect verb (`변경`/`유지`) inside a `PureAssert` block, unbound verb (`설정`), or missing `CLAUSE_ID`. |
 | `CFL-E503` | Template (`v0.2`) | `error` | Template completeness violation (`초기 상태` missing concrete literal equality binding for a declared `필드`, or duplicate initialization). |
 | `CFL-E504` | Eval (`v0.2`) | `error` | Base-case or rule consistency failure (concrete `초기 상태` violates an `불변식`, or `MUST` rules with canonical-equal guards conflict). |
 | `CFL-E601` | Emitter (`v0.4`) | `error` | Target formal verification emitter lacks a language capability required by the `SpecIR` contract. |
@@ -562,13 +566,16 @@ sequenceDiagram
 
 ---
 
-## 7. Multi-File Contract Packages, Form Binding, and Template Evaluation
+## 7. Multi-File Contract Packages, Base Prelude, and Template Evaluation
 
 > **Specification Tier:** Architectural Blueprint for `v0.2` (`internal/types`, `internal/pkg`, `internal/template`, `internal/eval`)
 
-`v0.2` turns Unbound Surface ASTs from `1..N` `.cflko` files into a fully type-checked, completeness-verified **`EvaluatedContract`**. This is the exact stage where `ast.Symbol` identifiers (`"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, `"이상"`) acquire reserved form semantics under a **Contract Template**.
+`v0.2` turns Unbound Surface ASTs from `1..N` `.cflko` files into a fully type-checked, completeness-verified **`EvaluatedContract`**. Rather than forcing every Contract Template to define primitive types, mathematical relations, symbol declarations, and state mutation from scratch, `v0.2` splits symbol binding into two clean tiers—analogous to Scheme's `(scheme base)` standard library feeding domain-specific macros:
 
-### Diagram 7: Multi-File `ContractPackage` Unification and Form Evaluation (`v0.2`)
+1. **`cflko/base` Preempted Prelude (`internal/types`):** Globally binds universal primitive types (`자연수`, `정수`, `불리언`, `문자열`), comparison predicates (`초과`, `이상`, `이하`, `미만`), core ontology forms (`용어 정의`, `상태`/`열거형`, `필드`), core state-mutation primitives (`변경`, `유지`), and standard pure-assertion invariants (`불변식 <CLAUSE_ID>:`) with **immutable, non-shadowable semantics**.
+2. **Branching Domain Contract Templates (`internal/template` + `internal/eval`):** Inherit `cflko/base` automatically and layer domain-specific section layouts, per-block effect permissions (`PureAssert` vs. `Mutate`), actor roles, domain verbs, and completeness/consistency checks (`glossary/v1`, `state-machine/v1`, and future templates such as `api-contract/v1`).
+
+### Diagram 7: Multi-File `ContractPackage`, `cflko/base` Prelude, and Branching Templates (`v0.2`)
 
 ```mermaid
 flowchart TD
@@ -584,17 +591,24 @@ flowchart TD
     end
 
     UNI["Package Loader & Lexicographical Shard Unifier (internal/pkg)"]
-    FORM["Template Form, Type & Verb-Valency Binder (internal/template + types)"]
+    BASE["cflko/base Prelude & SymbolEnv Type Checker (internal/types)"]
+    T_GLOS["glossary/v1 Template (Definitions Only)"]
+    T_SM["state-machine/v1 Template (초기 상태, 규칙, 시스템)"]
+    T_API["Future api-contract/v1 Template (입력/출력, 사전/사후 조건)"]
     EVAL["Completeness & Concrete Base-Case Evaluator (internal/eval)"]
     BND["EvaluatedContract (Ready for v0.3 Spec IR Lowering)"]
 
-    G1 -->|"Acyclic imports DAG"| FORM
+    G1 -->|"Acyclic imports DAG"| BASE
     F1 --> UNI
     F2 --> UNI
     F3 --> UNI
     F4 --> UNI
-    UNI --> FORM
-    FORM --> EVAL
+    UNI --> BASE
+    BASE --> T_GLOS
+    BASE --> T_SM
+    BASE -.->|"Future branch"| T_API
+    T_GLOS --> BND
+    T_SM --> EVAL
     EVAL --> BND
 ```
 
@@ -607,23 +621,28 @@ flowchart TD
 2. **Zero-Dependency `contract.yaml` Metadata Subset:**
    - To preserve zero third-party runtime dependencies, `internal/pkg` parses a strict, deterministic line-oriented `contract.yaml` subset supporting `contract: <string>`, `template: <string>`, and `imports:` (either inline `[path1, path2]` or `- path` list items, plus `#` comments). Import paths resolve relative to the importing `contract.yaml` directory over an acyclic DAG (`CFL-E501` on cycles, cached via `SHA-256`).
 
-### Form Binding, Verb Valency, Completeness, and Decidable Base-Case Evaluation
+### `cflko/base` Preempted Vocabulary vs. Domain Contract Template Scope
 
-Under `state-machine/v1` (and `glossary/v1`), the Template Evaluator binds `Unbound Surface AST` symbols in four deterministic steps:
+Every Contract Template inherits `cflko/base` and **MUST NOT shadow or redefine** any `cflko/base` symbol with conflicting semantics or particle valency (`CFL-E401`):
 
-1. **Special-Form Block Resolution (`CFL-E502`, `CFL-E202`):**
-   - Recognizes labeled `BlockNode` tags `"용어 정의"`, `"초기 상태"`, `"규칙"`, and `"불변식"` (`glossary/v1` permits `"용어 정의"` only). Top-level headerless items outside a `BlockNode` or unknown block tags (e.g., typo `"용어정의"` or `"사전 조건"` in `state-machine/v1`) emit `CFL-E502` with edit-distance suggestions.
-   - `"규칙"` and `"불변식"` blocks MUST carry an explicit uppercase `CLAUSE_ID` (`R1`, `I1`; `CFL-E502` if missing) so human Stage 3 review and `SpecIR` always have stable clause IDs.
-   - Enforces block modality restrictions: `"초기 상태"` and `"불변식"` reject `MAY`/`SHOULD` (`CFL-E202`) and `~하고` chaining (`CFL-E502`).
-2. **Declaration & Base Type Binding (`CFL-E401`, `CFL-E402`):**
-   - Binds declaration tags `"상태"` (requiring `SetSpec`) and `"필드"` (requiring a `TypeRef`), plus built-in primitive type symbols `"자연수"` (`Nat`), `"정수"` (`Int`), `"불리언"` (`Bool`), and `"문자열"` (`String`), registering package-wide and imported `glossary/v1` symbols into `*types.SymbolEnv`.
-   - Distinct `상태` enums MAY share variant names (`` `대기` ``); right-hand `IDENT` operands check declared `필드` names in `SymbolEnv` first (`CFL-E404` on mismatched field type) before resolving against the LHS field's `상태` variants (`CFL-E403`).
-3. **Predicate Vocabulary & Valency Binding (`CFL-E502`, `CFL-E404`, `CFL-E405`):**
-   - In guards, `"초기 상태"`, and `"불변식"`: subject MUST resolve to a declared `필드`; allowed verbal stem is `"초과"` (valency: `Obj` only, numeric `Nat`/`Int`) and allowed nominal relation stems are `"이상"`, `"이하"`, `"미만"` (numeric `Nat`/`Int`), alongside attached copulas (`==`, `!=`).
-   - In `"규칙"`: subject MUST be role symbol `"시스템"`; allowed action stems are `"변경"` (valency: `Obj` target `필드` + `Dir` new value expression of matching type) and `"유지"` (valency: `Obj` target `필드` only, zero `Dir`). Unbound verbs (such as `"설정"` or `"반환"` in `state-machine/v1`) emit `CFL-E502`, wrong particle/argument arity emits `CFL-E404`, and duplicate target `필드`s in one rule chain emit `CFL-E405`.
-4. **Total Concrete Initialization (`CFL-E503`) & Decidable `Init ⊨ Inv` / Conflict Evaluation (`CFL-E504`):**
-   - Across all unified `.cflko` shards of a `state-machine/v1` package, `초기 상태` MUST constrain **every** declared `필드` exactly once via a **concrete literal equality assertion** (positive `COP_MOD_POS` `==` against a scalar/enum literal, `CFL-E503`).
-   - Because `init` defines a unique concrete initial state valuation $\sigma_0$, `internal/eval` evaluates every `불변식` over $\sigma_0$ in O(1) without an SMT solver (`Init ⊨ Inv`, emitting `CFL-E504` if any invariant evaluates to `false`), and normalizes `CondExpr` trees (flattening associative `그리고`/`또는` chains and sorting commutative children canonically) to reject `MUST` rules with equivalent guards that assign conflicting values to the same `필드` (`CFL-E504`).
+| Tier & Role | Preempted / Bound Vocabulary | Fixed Semantics, Valency & Effect Rule |
+| :--- | :--- | :--- |
+| **`cflko/base` Primitive Types** *(Global, immutable)* | `자연수` (`Nat`, $\ge 0$), `정수` (`Int`), `불리언` (`Bool`), `문자열` (`String`) | Pre-populated in `types.NewBaseEnv()`; available to all templates without re-declaration. |
+| **`cflko/base` Relational Predicates** *(Global, `EffectPureAssert`)* | Verbal: `초과` (`>`, `[Obj]`)<br/>Nominal: `이상` (`>=`), `이하` (`<=`), `미만` (`<`)<br/>*(+ attached copulas `==`, `!=`)* | Numeric domain (`Nat`/`Int`) and particle valency fixed once in `internal/types`, unifying `CondExpr` and assertion type checking across all templates (`CFL-E404`). |
+| **`cflko/base` Ontology Core** *(Scheme `define` equivalent)* | Block: `용어 정의`<br/>Decl tags: `상태`, `열거형`, `필드` | Builds `*types.SymbolEnv` (`열거형` is a domain-neutral finite-set `{...}` synonym for `상태` so non-state-machine templates read naturally). Distinct enums MAY share variant names; RHS `IDENT` resolves declared `필드`s (`CFL-E404`) before LHS enum variants (`CFL-E403`). |
+| **`cflko/base` Mutation Core** *(Scheme `set!` equivalent, `EffectMutate`)* | `변경` (`[Obj: Field, Dir: Value]` → `set`),<br/>`유지` (`[Obj: Field]` → `keep`) | Valency, field-value type compatibility (`CFL-E404`), and single-clause target disjointness (`CFL-E405`) are preempted in `cflko/base`; each template gates *which blocks permit `EffectMutate`* (`CFL-E502`). |
+| **`cflko/base` Standard Invariant Form** *(Selectable block, `EffectPureAssert`)* | `불변식 <CLAUSE_ID>:` | Preempts pure-assertion semantics (requires uppercase `CLAUSE_ID`, forbids `MAY`/`SHOULD` `CFL-E202`, `~하고` chaining, and `EffectMutate` verbs `CFL-E502`); templates configure whether `불변식` is allowed/required. |
+| **Domain Template Vocabulary** *(Per-template branch)* | **`glossary/v1`:** `용어 정의` only (`불변식` & `EffectMutate` disallowed)<br/>**`state-machine/v1`:** adds `초기 상태`, `규칙 <CLAUSE_ID>:`, default actor `시스템`<br/>*(Future **`api-contract/v1`**: adds `- 입력`/`- 출력`, `사전/사후 조건`, `반환`)* | Defines template-specific blocks, per-block effect gates, actor roles, domain verbs, and completeness/consistency obligations (`CFL-E502`–`CFL-E504`). |
+
+### Two-Stage Semantic Validation (`cflko/base` → `state-machine/v1` & `glossary/v1`)
+
+1. **Pass 4a — `cflko/base` Binding & `SymbolEnv` Type Checking (`internal/types`, `CFL-E401`–`CFL-E405`):**
+   - Loads imported `glossary/v1` symbols into a parent `*types.SymbolEnv` rooted at `types.NewBaseEnv()`, then registers the package's `용어 정의` declarations (`상태`/`열거형` requiring `SetSpec`, `필드` requiring a valid `TypeRef`, rejecting duplicate names or `cflko/base` shadowing via `CFL-E401`).
+   - Type-checks all `CondExpr` guards, `cflko/base` comparisons (`초과`, `이상`, `이하`, `미만`, copulas `==`/`!=`), and `cflko/base` mutation predicates (`변경`, `유지`), tagging each predicate with its semantic effect (`EffectPureAssert` vs. `EffectMutate`) and verifying single-chain target `필드` disjointness (`CFL-E405`).
+2. **Pass 4b — Domain Template Block/Effect Gate & Completeness Evaluation (`internal/template` + `internal/eval`, `CFL-E202`, `CFL-E502`–`CFL-E504`):**
+   - **Block & Effect Gate (`CFL-E502`, `CFL-E202`):** Rejects top-level items outside a recognized `BlockNode` and unknown/disallowed block tags (with edit-distance hints on typos like `"용어정의"`). Enforces uppercase `CLAUSE_ID` (`R1`, `I1`) on `"규칙"` and `"불변식"`, rejects `MAY`/`SHOULD` (`CFL-E202`) and `EffectMutate` verbs (`변경`/`유지`, `CFL-E502`) inside `EffectPureAssert` blocks (`"초기 상태"`, `"불변식"`), and binds `state-machine/v1`'s `"규칙"` actor role `"시스템"` (`CFL-E402` on unknown actor, `CFL-E502` on unbound verb stems such as `"설정"`).
+   - **Total Concrete Initialization (`CFL-E503`):** Across all unified `.cflko` shards of a `state-machine/v1` package, `초기 상태` MUST constrain **every** declared `필드` exactly once via a **concrete literal equality assertion** (positive `COP_MOD_POS` `==` against a scalar/enum literal).
+   - **Decidable `Init ⊨ Inv` & Guard-Conflict Evaluation (`CFL-E504`):** Evaluates every `불변식` over the unique concrete initial state valuation $\sigma_0$ in O(1) without an SMT solver (`Init ⊨ Inv`), and normalizes `CondExpr` trees (flattening associative `그리고`/`또는` chains and sorting commutative children canonically) to reject `MUST` rules with equivalent guards that assign conflicting values to the same `필드`.
 
 ---
 
@@ -738,7 +757,7 @@ classDiagram
 
 ### Canonical Evaluated-Contract-to-IR Lowering Rules
 
-1. **Imported `glossary/v1` Type Monomorphization:** Any `상태` enum imported from a `glossary/v1` package and referenced by the contract's `fields` is inlined into `SpecIR.types` (retaining its originating `.cflko` glossary file in `TypeDecl.span.file`, and including all contributing glossary and shard `.cflko` paths in lexicographically sorted `SpecIR.source_files[]`) so downstream verifiers consume a single self-contained IR artifact.
+1. **Imported `glossary/v1` Type Monomorphization:** Any `상태` or `열거형` enum imported from a `glossary/v1` package and referenced by the contract's `fields` is inlined into `SpecIR.types` as `kind: "state_enum"` (retaining its originating `.cflko` glossary file in `TypeDecl.span.file`, and including all contributing glossary and shard `.cflko` paths in lexicographically sorted `SpecIR.source_files[]`) so downstream verifiers consume a single self-contained IR artifact.
 2. **Primitive Type & Operator Normalization:** `자연수` → `"Nat"`, `정수` → `"Int"`, `불리언` → `"Bool"`, `문자열` → `"String"`; `초과` → `">"`, `이상` → `">="`, `이하` → `"<="`, `미만` → `"<"`, positive copula → `"=="`, negative copula → `"!="`, negative numeric assertions → `unary` `"not"` wrapping positive `binary` comparison, `그리고` → `"and"`, `또는` → `"or"`.
 3. **No Double Negation on Invariants:** `InvariantDecl.consequent` encodes the full assertion polarity (`"!="` or `unary` `"not"`); emitters MUST evaluate `antecedent => consequent` directly without applying a second negation when `modality == "MUST_NOT"`.
 4. **Rule Kind, Action Union & Language Capabilities:** `"MUST"`/`"MAY"` → `rule_kind: "transition"`, `"MUST_NOT"` → `"prohibition"` (`len(actions) == 1`), `"SHOULD"` → `"advisory"`; `"변경"` → `Action{kind: "set"}`, `"유지"` → `Action{kind: "keep"}`; `required_capabilities` sorts exercised tags (`"state_enums"`, `"numeric_cmp"`, `"state_machine"`, `"invariants"`, `"modal_may"`, `"modal_should"`, `"unbounded_string"`), and empty top-level slices serialize as `[]` (never `null`).
@@ -1037,9 +1056,9 @@ cflko/
 │   ├── ast/                 # [v0.1] Unbound Surface AST (FileAST, BlockNode, DeclNode, ClauseNode, Symbol)
 │   ├── parser/              # [v0.1] Pass 2 surface linter & Pass 3 CFG parser; [v0.3-ext] SPPF ParseForest
 │   ├── checker/             # [v0.1] Single-.cflko-file Passes 1-3 surface checker orchestrator
-│   ├── types/               # [v0.2] SymbolEnv-parameterized symbol & expression/clause type checker
+│   ├── types/               # [v0.2] cflko/base prelude (BaseEnv, types, relations, define/set!) & SymbolEnv checker
 │   ├── pkg/                 # [v0.2] ContractPackage loader (contract.yaml, *.cflko shards) & imports DAG
-│   ├── template/            # [v0.2] Special-form/verb-valency binder & schemas (state-machine/v1, glossary/v1)
+│   ├── template/            # [v0.2] Domain Contract Templates over cflko/base (glossary/v1, state-machine/v1)
 │   ├── eval/                # [v0.2] Concrete Go evaluator (Init satisfies Inv & canonical guard conflicts)
 │   ├── ir/                  # [v0.3] EvaluatedContract -> monomorphized SpecIR v0.1.0 JSON lowering
 │   └── emit/                # [v0.4] Capability negotiator, SHA-256 drift checker, formal Emitters
@@ -1122,7 +1141,7 @@ type Emitter interface {
 
 | Language Capability | Triggering Construct | `LeanEmitter` (`--target lean4`) | `QuintEmitter` (`--target quint`) | `ContractTestEmitter` (`--target contracts`) |
 | :--- | :--- | :--- | :--- | :--- |
-| `state_enums` | `상태` `{ ... }` enum declaration | Supported (`inductive`) | Supported (sum / variant type) | Supported (typed enum constants) |
+| `state_enums` | `상태` / `열거형` `{ ... }` enum declaration | Supported (`inductive`) | Supported (sum / variant type) | Supported (typed enum constants) |
 | `numeric_cmp` | `자연수` / `정수` fields & comparisons | Supported (`Nat` / `Int` predicates) | Supported (`int` + `Nat >= 0` guard) | Supported (numeric assertions) |
 | `state_machine` | `초기 상태`, `규칙` (`transition` & `prohibition`) | Supported (`Init`, `Step` + frame, `ActionInv`) | Supported (`action init`, `action step` + frame) | Supported (transition runner & prohibition checks) |
 | `invariants` | `불변식` (`MUST` / `MUST_NOT`) | Supported (`def Inv : State → Prop` + theorems) | Supported (`val inv : bool` state invariant) | Supported (post-transition assertion hook) |
