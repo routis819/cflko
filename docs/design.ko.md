@@ -4,14 +4,14 @@
 
 > **문서 상태:** 구현 전 아키텍처 및 규범적 v0.1 기술 명세  
 > **대상 Go 모듈:** `github.com/routis819/cflko` (Go)  
-> **마일스톤 범위:** 규범적 `v0.1` 미바인딩 표면 AST 코어 + `v0.2` 폼 바인딩 및 다중 파일 계약서 템플릿, `v0.3` Spec IR (`0.1.0`), `v0.4` 정형 에미터 아키텍처 청사진
+> **마일스톤 범위:** 규범적 `v0.1` 미바인딩 표면 AST 코어 + `v0.2` `cflko/base` 기본 어휘집 및 다중 파일 계약서 템플릿, `v0.3` Spec IR (`0.1.0`), `v0.4` 정형 에미터 아키텍처 청사진
 
-**cflko**는 전용 `.cflko` 소스 파일로 작성되는 한국어 기술 명세를 위한 문맥 자유 언어(CFL) 부분집합, 템플릿 비종속 표면 AST 파서 및 계약서 템플릿 평가 툴체인입니다. Lisp/Scheme이 구문 리더와 특수 폼 확장을 분리하거나 Elixir·Rhombus가 블록/호출 구조를 먼저 **미바인딩 표면 AST(`Unbound Surface AST`)**로 파싱한 뒤 `def`나 도메인 폼을 해석하듯, `cflko`는 `.cflko` 한국어 조항을 결정론적 **미바인딩 표면 AST**로 파싱(`v0.1`)하고, **계약서 템플릿 평가기**에서 도메인 폼(`용어 정의`, `초기 상태`, `규칙`, `불변식`)·타입·다중 파일 샤드를 바인딩(`v0.2`)한 뒤, 평가된 계약을 정규 **Spec IR**로 로어링(`v0.3`)하여 정형 검증 모델 및 계약 테스트(`v0.4`)를 생성합니다.
+**cflko**는 전용 `.cflko` 소스 파일로 작성되는 한국어 기술 명세를 위한 문맥 자유 언어(CFL) 부분집합, 템플릿 비종속 표면 AST 파서 및 계약서 템플릿 평가 툴체인입니다. Scheme이 구문 `read` 단계와 표준 라이브러리 `(scheme base)`(`define`, `let`, `set!`, `>`, `>=`) 및 도메인 매크로를 3단계로 분리하듯—또는 Elixir·Rhombus가 블록/호출 구조를 먼저 **미바인딩 표면 AST(`Unbound Surface AST`)**로 파싱한 뒤 코어·도메인 폼을 해석하듯—`cflko`는 `.cflko` 한국어 조항을 결정론적 **미바인딩 표면 AST**로 파싱(`v0.1`)하고, **`cflko/base` 기본 어휘집 및 `SymbolEnv` 타입 검사기**에서 보편 타입·수리 비교·선언·상태 변이 원시 어휘를 선점한 뒤 **계약서 템플릿 평가기**에서 다중 파일 샤드 위의 도메인 양식(`초기 상태`, `규칙`, `시스템` 등)을 평가(`v0.2`)하고, 정규 **Spec IR** 로어링(`v0.3`)을 거쳐 정형 검증 모델 및 계약 테스트(`v0.4`)를 생성합니다.
 
 이 문서는 두 가지 엔지니어링 역할을 수행합니다.
 
 1. **규범적 v0.1 구현 청사진 (섹션 3–6, 9):** UTF-8 `.cflko` 소스 검증과 단일 패스 `SourceSpan` 좌표 추적(`CFL-E001`–`CFL-E002`), 백틱 피연산자 격리, 열린 `ast.Symbol` 어간 위의 규칙 `하다`·서술격 어미 분리, 템플릿 비종속 형식 EBNF 문법(`BlockNode`, `DeclNode`, `ClauseNode`, `CondExpr`), 결정론적 JSON 출력 스키마(`ast`, `check`), `v0.1` 3패스 표면 체커(`CFL-E0xx`–`CFL-E3xx`)를 확정합니다.
-2. **아키텍처 확장 계약 (섹션 1–2, 7–8, 10):** 4단계 인간 참여형 신뢰 모델, `v0.2` 계약서 템플릿 특수 폼·동사 격틀 바인딩과 `SymbolEnv` 타입 검사(`CFL-E4xx`) 및 다중 파일 `ContractPackage` 평가(`contract.yaml`, `state-machine/v1`, `glossary/v1`, `CFL-E5xx`), `v0.3` 임포트 타입 인라이닝 JSON **Spec IR (`0.1.0`)**과 직교 SPPF 모호성 교정, `v0.4` 묵시적 프레임 조건·`--check` 드리프트 검증 기반 정형 에미터를 정의합니다.
+2. **아키텍처 확장 계약 (섹션 1–2, 7–8, 10):** 4단계 인간 참여형 신뢰 모델, `v0.2` `cflko/base` 기본 어휘 선점 및 `SymbolEnv` 타입 검사(`CFL-E4xx`)와 그 위에서 분기되는 다중 파일 도메인 계약서 템플릿 평가(`contract.yaml`, `glossary/v1`, `state-machine/v1`, `CFL-E5xx`), `v0.3` 임포트 타입 인라이닝 JSON **Spec IR (`0.1.0`)**과 직교 SPPF 모호성 교정, `v0.4` 묵시적 프레임 조건·`--check` 드리프트 검증 기반 정형 에미터를 정의합니다.
 
 ---
 
@@ -23,7 +23,7 @@
 4. [어휘 모델과 금지어 사전](#4-어휘-모델과-금지어-사전)
 5. [v0.1 미바인딩 표면 문법과 한국어 양태](#5-v01-미바인딩-표면-문법과-한국어-양태)
 6. [표면 체커 파이프라인과 진단 및 자가 수리 루프](#6-표면-체커-파이프라인과-진단-및-자가-수리-루프)
-7. [다중 파일 계약 패키지와 폼 바인딩 및 템플릿 평가](#7-다중-파일-계약-패키지와-폼-바인딩-및-템플릿-평가)
+7. [다중 파일 계약 패키지와 Base 어휘집 및 템플릿 평가](#7-다중-파일-계약-패키지와-base-어휘집-및-템플릿-평가)
 8. [타입 Spec IR 스키마와 로어링](#8-타입-spec-ir-스키마와-로어링)
 9. [Go 패키지 구조와 CLI 명세 및 파스 포레스트 확장](#9-go-패키지-구조와-cli-명세-및-파스-포레스트-확장)
 10. [정형 검증 에미터와 Capability 협상](#10-정형-검증-에미터와-capability-협상)
@@ -74,15 +74,15 @@ flowchart TD
 
 1. **1급 `.cflko` 소스 아티팩트와 산문 분리:** `.go`, `.cue`, `.lean` 파일이 실행 가능한 정의를 설계 배경 `.md` 문서와 분리하듯, `cflko`는 전용 `.cflko` 파일(`# ...` 행 주석 허용)만 컴파일합니다. 별도 `.md` 문서는 설계 의도 서술과 `.cflko` 파일 링크에 집중하므로 주변 산문이나 마크다운 제목으로 맥락이 암묵 유출될 수 없습니다.
 2. **묵시적 추론 금지:** 컴파일러는 생략된 주어, 혼합된 `그리고`/`또는`의 우선순위, 미등록 템플릿 폼 이름, 미초기화 상태 필드, 미선언 상태 variant를 임의로 추측하지 않습니다. 모든 위반은 `.cflko` 파일의 정확한 1:1 좌표로 매핑된 `CFL-E*` 진단으로 보고됩니다.
-3. **닫힌 문법 골격 위의 열린 도메인 폼:** `cflko`는 논리 구분자·격조사·RFC 2119 양태 어미 틀만 `v0.1`에 한 번 고정하고, 도메인 블록명·선언 종류·기본 타입·허용 동사 어휘는 `v0.2` 계약서 템플릿에 위임합니다.
+3. **닫힌 문법 골격, 선점된 `cflko/base` 기본 어휘집, 열린 도메인 템플릿:** `cflko`는 논리 구분자·격조사·RFC 2119 양태 어미 틀을 `v0.1`에 한 번 고정하고, 보편 기본 타입·수치 비교·선언(`define`)·상태 변이(`set!`) 어휘는 `v0.2`의 불변 `cflko/base` 기본 어휘집에서 전역 선점하며, 문서 섹션 구성·도메인 고유 동사/역할·완결성 의무만 분기형 `v0.2` 계약서 템플릿에 위임합니다.
 
 ---
 
 ## 2. 계층형 시스템 아키텍처
 
-만약 `v0.1`이 `용어 정의`, `초기 상태`, `규칙`, `불변식`, `상태`, `필드`, `변경` 같은 도메인 키워드를 렉서와 CFG에 예약어로 박아 두면, 새로운 계약서 템플릿(예: `사전 조건:`, `사후 조건:`, `- 입력`, `~반환해야 한다`를 사용하는 API 입출력 계약 템플릿)을 도입할 때마다 코어 한국어 렉서와 파서를 수정해야 합니다.
+만약 `v0.1`이 `초기 상태`, `규칙`, `사전 조건`, `반환` 같은 도메인 키워드를 렉서와 CFG에 예약어로 박아 두면 새로운 계약서 템플릿을 도입할 때마다 코어 한국어 렉서와 파서를 수정해야 합니다. 반대로 `자연수`(`Nat`), `초과`(`>`), `이상`(`>=`), `용어 정의`(`define`), `변경`(`set!`)처럼 모든 한국어 기술 명세에서 의미가 동일한 보편 개념까지 개별 계약서 템플릿마다 재정의하게 하면 타입 검사 로직이 중복되고 템플릿 간 기본 어휘 의미가 어긋날 위험이 생깁니다.
 
-`cflko`는 마일스톤 `v0.1`–`v0.4`와 1:1로 대응하는 4개 계층 분리를 통해 개방-폐쇄 원칙(OCP)을 달성합니다. **계층 1(`v0.1`)**은 `.cflko` 파일을 폼 태그·타입명·역할 주어·동사 어간이 비예약 `ast.Symbol` 식별자로 취급되는 **템플릿 비종속 미바인딩 표면 AST**로 파싱하고, **계층 2(`v0.2`)**가 `1..N`개 `.cflko` 샤드를 `ContractPackage`로 묶어 **계약서 템플릿의 특수 폼·동사 격틀·`SymbolEnv` 타입·완결성 규칙**으로 평가합니다.
+`cflko`는 마일스톤 `v0.1`–`v0.4`와 1:1로 대응하는 4개 계층 분리를 통해 두 문제를 동시에 해결합니다. **계층 1(`v0.1`)**은 `.cflko` 파일을 비예약 `ast.Symbol` 기반의 **템플릿 비종속 미바인딩 표면 AST**로 파싱하고, **계층 2(`v0.2`)**는 `1..N`개 `.cflko` 샤드를 `ContractPackage`로 묶은 뒤 불변 **`cflko/base` 기본 어휘집 및 `SymbolEnv` 타입 검사기**로 보편 타입·관계·선언·변이를 선점 바인딩하고, 그 위에서 활성 **도메인 계약서 템플릿**(`glossary/v1`, `state-machine/v1`, 향후 `api-contract/v1` 등)으로 분기 평가합니다.
 
 ### 다이어그램 2: v0.1–v0.4 4계층 시스템 아키텍처
 
@@ -96,10 +96,11 @@ flowchart TD
         UAST["ast.Symbol 기반 미바인딩 표면 AST (cflko ast)"]
     end
 
-    subgraph Layer2["계층 2: ContractPackage, 폼 바인더 및 템플릿 평가기 (v0.2)"]
+    subgraph Layer2["계층 2: ContractPackage, cflko/base 어휘집 및 템플릿 평가기 (v0.2)"]
         PKG["ContractPackage 로더 및 통합기 (contract.yaml, 1..N .cflko 샤드, Imports DAG)"]
-        FORM["템플릿 특수 폼 및 동사 격틀 바인더 (state-machine/v1, glossary/v1)"]
-        TYP["SymbolEnv 타입 검사기 및 구체 기저 평가기 (Init satisfies Inv)"]
+        BASE["cflko/base 기본 어휘집 및 SymbolEnv 타입 검사기 (타입, 비교, define/set!)"]
+        TMPL["도메인 계약서 템플릿 분기 (glossary/v1 | state-machine/v1 | 향후 템플릿)"]
+        EVAL["완결성 및 구체 기저 평가기 (Init satisfies Inv)"]
     end
 
     subgraph Layer3["계층 3: 정규 중간 표현 (v0.3)"]
@@ -118,9 +119,10 @@ flowchart TD
     MODL --> PAR
     PAR --> UAST
     UAST --> PKG
-    PKG --> FORM
-    FORM --> TYP
-    TYP --> IR
+    PKG --> BASE
+    BASE --> TMPL
+    TMPL --> EVAL
+    EVAL --> IR
     IR --> NEG
     NEG --> LEAN
     NEG --> QUINT
@@ -129,16 +131,16 @@ flowchart TD
 
 ### 아키텍처 분리 원칙
 
-- **미바인딩 표면 AST vs 특수 폼 바인딩 (계층 1 → 계층 2 경계):** 본 명세는 동상성(homoiconic) S-식을 전제하는 Lisp의 `datum` 대신, Elixir의 Quoted AST나 Rhombus의 Shrubbery에 대응하는 컴파일러 정식 용어인 **미바인딩 표면 AST(`Unbound Surface AST`)**를 사용합니다. 계층 1에서 `"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, `"이상"`은 구조적으로 경계가 확정된 위치에 놓인 일반 `ast.Symbol` 값일 뿐이며, 계층 2에서 활성 계약서 템플릿 어휘와 대조되어 의미를 얻고 `SymbolEnv`를 구축합니다.
+- **3단계 바인딩 진행 (`미바인딩 표면 AST` → `cflko/base` 기본 어휘집 → 도메인 계약서 템플릿):** Scheme의 `read` → `(scheme base)` → 도메인 매크로 분리(및 Elixir Quoted AST)와 동일하게, 계층 1에서는 `"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"열거형"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, `"이상"`을 모두 일반 `ast.Symbol` 값으로 파싱합니다. 이어 계층 2 초입에서 **`cflko/base` 기본 어휘집**이 보편 원시 타입(`자연수`, `정수`, `불리언`, `문자열`), 수리 비교 서술(`초과`, `이상`, `이하`, `미만`), 코어 선언 폼(`용어 정의`, `상태`/`열거형`, `필드`), 코어 상태 변이 연산(`변경`, `유지`), 표준 불변 단언 폼(`불변식`)의 의미를 **재정의 금지(No-Shadowing) 원칙**으로 전역 선점하고, 그 위에서 선택된 **도메인 계약서 템플릿**이 양식 고유 블록(`초기 상태`, `규칙`), 블록별 효과 허용 규칙, 역할 주어(`시스템`), 완결성 의무를 평가합니다.
 - **피연산자에만 백틱을 유지하는 형태소적 근거:** 피연산자 위치까지 백틱 없는 한글 명사를 허용하면 서술격 어미 앞에서 형태소 중의성이 발생합니다. 예컨대 표준 한국어 **`길이면`**은 **`길`(받침 있음) + `이면`**과 **`길이`(받침 없음) + `면`** 두 가지로 동일하게 표기됩니다. 피연산자를 백틱으로 감싸면(`` `길`이면 `` vs `` `길이`면 ``) 중의성이 완전히 사라지는 반면, 블록 헤더(`... :`), 선언 태그(``- <태그> `이름`:``), 규칙적인 `하다` 동사 어간(`<어간> + 해야 한다`)은 문장부호와 닫힌 어미 틀로 경계가 100% 결정됩니다.
-- **물리 `.cflko` 파일과 논리 `ContractPackage`의 분리 (계층 2):** 표면 AST 파싱은 개별 `.cflko` 파일마다 무상태로 독립 실행되고(`v0.1`), 템플릿 평가는 `1..N`개 분할 `.cflko` 파일을 묶은 `ContractPackage` 단위로 수행됩니다(`v0.2`).
+- **물리 `.cflko` 파일과 논리 `ContractPackage`의 분리 (계층 2):** 표면 AST 파싱은 개별 `.cflko` 파일마다 무상태로 독립 실행되고(`v0.1`), `cflko/base` `SymbolEnv` 구축과 템플릿 평가는 `1..N`개 분할 `.cflko` 파일을 묶은 `ContractPackage` 단위로 수행됩니다(`v0.2`).
 
 ### 마일스톤별 기능 진화 (`v0.1`–`v0.4`)
 
 | 마일스톤 | 핵심 엔지니어링 목표 | 구현 Go 패키지 | 추가 CLI 서브커맨드 |
 | :--- | :--- | :--- | :--- |
 | **v0.1** | **미바인딩 표면 AST 코어 및 표면 린터:** UTF-8 `.cflko` 소스 검증, 규칙 `하다`/서술격 어미 분리, 금지어·비양태 종결 린트(`CFL-E0xx`–`CFL-E3xx`), 미바인딩 표면 AST 및 JSON 진단 출력. | `span`, `diag`, `token`, `lexer`, `ast`, `parser`, `checker` | `cflko check`, `cflko ast`, `cflko version` |
-| **v0.2** | **폼 바인딩, `SymbolEnv` 타입 검사기 및 다중 파일 계약서 템플릿:** `contract.yaml` 기반 `1..N` `.cflko` 샤드 통합, `glossary/v1` `imports`, `state-machine/v1` 폼·동사 격틀 바인딩, `SymbolEnv` 타입 검사(`CFL-E4xx`), 완전 초기화·`Init ⊨ Inv` 평가(`CFL-E5xx`). | `types`, `pkg`, `template`, `eval` | `cflko eval` (및 패키지 인식 `cflko check`) |
+| **v0.2** | **`cflko/base` 기본 어휘집, `SymbolEnv` 타입 검사기 및 다중 파일 계약서 템플릿:** `contract.yaml` 기반 `1..N` `.cflko` 샤드 통합, `glossary/v1` `imports`, `cflko/base` 타입·비교·코어 폼 선점 검사(`CFL-E4xx`), `state-machine/v1` 블록·완전 초기화·`Init ⊨ Inv` 평가(`CFL-E5xx`). | `types`, `pkg`, `template`, `eval` | `cflko eval` (및 패키지 인식 `cflko check`) |
 | **v0.3** | **타입 Spec IR 및 직교 SPPF 모호성 교정:** 평가 완료 계약(`glossary/v1` 임포트 타입 인라이닝 포함)을 정규 JSON **Spec IR (`0.1.0`)**로 직렬화, 선택적 SPPF 차트 모호성 후보 제시(`CFL-E302`). | `ir` (+ `parser` 내 선택적 SPPF `ParseForest`) | `cflko ir` |
 | **v0.4** | **정형 에미터, 프레임 조건 및 드리프트 검사:** Capability 협상(`CFL-E601`), 묵시적 프레임 유지(`s'.f = s.f`), `SHA-256` 드리프트 검증(`--check`), Lean 4·Quint·테스트 코드 생성. | `emit` (`lean4`, `quint`, `contracts`) | `cflko emit` |
 
@@ -385,9 +387,9 @@ type FileAST struct {
 
 > **명세 등급:** 규범적 `v0.1` 표면 파이프라인 (`Passes 1–3`) + `v0.2`–`v0.4` 통합 진단 카탈로그
 
-`v0.1`의 `cflko check`는 `.cflko` 파일 단위로 **소스 검증 및 Pass 1–3**(UTF-8/제어 바이트·빈 파일 검증, 어휘·어미 분리·금지어 린트, RFC 2119 양태·평서형 포착 린트, 미바인딩 표면 CFG 파싱)을 수행합니다. `v0.2`에서는 동일한 `CheckReport` JSON 엔벨로프 위에 **Pass 4**(폼 바인딩, `SymbolEnv` 타입 검사, 완결성 및 기저 평가)가 결합됩니다.
+`v0.1`의 `cflko check`는 `.cflko` 파일 단위로 **소스 검증 및 Pass 1–3**(UTF-8/제어 바이트·빈 파일 검증, 어휘·어미 분리·금지어 린트, RFC 2119 양태·평서형 포착 린트, 미바인딩 표면 CFG 파싱)을 수행합니다. `v0.2`에서는 동일한 `CheckReport` JSON 엔벨로프 위에 **Pass 4a(`cflko/base` 기본 어휘 선점 및 `SymbolEnv` 타입 검사)**와 **Pass 4b(도메인 계약서 템플릿 블록·효과 검증 및 완결성/기저 평가)**가 순차 결합됩니다.
 
-### 다이어그램 5: `v0.1` 표면 AST 패스(1–3)와 `v0.2` 폼·타입 평가 패스(4) 연결
+### 다이어그램 5: `v0.1` 표면 AST 패스(1–3)와 `v0.2` `cflko/base`·템플릿 평가 패스(4) 연결
 
 ```mermaid
 flowchart TD
@@ -399,8 +401,9 @@ flowchart TD
         P3{"Pass 3: 블록 복구 미바인딩 표면 CFG 파서 (E3xx)"}
     end
 
-    subgraph V02Eval["v0.2 계약서 템플릿 및 SymbolEnv 평가기 (Pass 4)"]
-        P4["Pass 4: 폼/격틀 바인딩, SymbolEnv 타입 검사 (E4xx) 및 완결성/기저 평가 (E5xx)"]
+    subgraph V02Eval["v0.2 cflko/base 어휘집 및 계약서 템플릿 평가기 (Pass 4)"]
+        P4A["Pass 4a: cflko/base 기본 어휘 바인딩 및 SymbolEnv 타입 검사 (E4xx)"]
+        P4B["Pass 4b: 도메인 템플릿 블록/효과 게이트 및 완결성/기저 평가 (E202, E5xx)"]
     end
 
     UAST["미바인딩 표면 AST (FileAST / cflko ast)"]
@@ -411,8 +414,9 @@ flowchart TD
     P2 -->|"토큰 + CFL-E2xx"| P3
     P3 -->|"trees == 0 또는 >= 2"| OUT
     P3 -->|"trees == 1"| UAST
-    UAST --> P4
-    P4 --> OUT
+    UAST --> P4A
+    P4A --> P4B
+    P4B --> OUT
 ```
 
 ### 규범적 `CFL-E*` 진단 코드 카탈로그
@@ -426,19 +430,19 @@ flowchart TD
 | `CFL-E103` | Pass 1 (`v0.1`) | `error` | 금지된 모호·재량·열린 열거 표현 탐지 (`적절히`, `빠르게`, `등이`, `필요 시` 등). |
 | `CFL-E104` | Pass 1 (`v0.1`) | `error` | 인식할 수 없는 문자 또는 잘못된 숫자·문장부호 시퀀스. |
 | `CFL-E201` | Pass 2 (`v0.1`) | `error` | 비양태 평서형 토큰(`V_DECL` `<어간>한다` 또는 `COP_DECL` `~이다`/`~아니다`)으로 문장 종결. |
-| `CFL-E202` | Pass 4 (`v0.2`) | `error` | 템플릿 단언 폼(`초기 상태` / `불변식`)에 허용/권고 양태(`MAY` 또는 `SHOULD`) 사용. |
+| `CFL-E202` | Pass 4b (`v0.2`) | `error` | 순수 단언 블록(`cflko/base`의 `불변식` 또는 `state-machine/v1`의 `초기 상태`)에 허용/권고 양태(`MAY` 또는 `SHOULD`) 사용. |
 | `CFL-E203` | Pass 2 (`v0.1`) | `error` | 절 문장 끝 마침표(`.`) 누락. |
 | `CFL-E204` | Pass 2 (`v0.1`) | `error` | `.cflko` 파일 내부 `{`/`}` 또는 `[`/`]` 괄호 불균형. |
 | `CFL-E205` | Pass 2 (`v0.1`) | `error` | 다중 서술 연쇄(`~하고`)와 금지 양태 `MUST_NOT`(`~하지 않아야 한다`) 결합. |
 | `CFL-E301` | Pass 3 (`v0.1`) | `error` | 미바인딩 표면 CFG 구문 오류(`0`개 유도), 백틱 없는 피연산자·`만약 [...]` 누락·비괄호 혼합 `그리고`/`또는` 포함. |
 | `CFL-E302` | Pass 3 (`v0.3-ext`) | `error` | 구조적 모호성(일반화 SPPF 모드에서 `>= 2`개 파스 트리); `candidates` 제공. |
-| `CFL-E401` | Pass 4 (`v0.2`) | `error` | 타입·필드·`CLAUSE_ID` 중복(파일 간 충돌 시 `related` 스팬 포함), variant 중복, variant/필드명 충돌. |
-| `CFL-E402` | Pass 4 (`v0.2`) | `error` | 활성 `SymbolEnv` 내 미선언 `필드`, `상태` 타입, 기본 타입 심볼, 또는 역할 주어 참조. |
-| `CFL-E403` | Pass 4 (`v0.2`) | `error` | 대상/주어 필드의 선언 `상태` 타입에 존재하지 않는 열거형 variant. |
-| `CFL-E404` | Pass 4 (`v0.2`) | `error` | 타입 또는 동사 격틀 불일치(열거형 수치 비교, 필드 타입 불일치, `Nat` 음수 리터럴, `변경`의 `으로/로` 누락 등). |
-| `CFL-E405` | Pass 4 (`v0.2`) | `error` | 단일 원자 규칙 서술 연쇄에서 동일 대상 `필드` 중복 갱신/유지. |
+| `CFL-E401` | Pass 4a (`v0.2`) | `error` | 타입·필드·`CLAUSE_ID` 중복(파일 간 충돌 시 `related` 스팬 포함), variant 중복, variant/필드명 충돌, 또는 `cflko/base` 선점 심볼 재정의 시도. |
+| `CFL-E402` | Pass 4a (`v0.2`) | `error` | 활성 `SymbolEnv` 내 미선언 `필드`, `상태`/`열거형` 타입, 기본 타입 심볼, 또는 역할 주어 참조. |
+| `CFL-E403` | Pass 4a (`v0.2`) | `error` | 대상/주어 필드의 선언 `상태`/`열거형` 타입에 존재하지 않는 열거형 variant. |
+| `CFL-E404` | Pass 4a (`v0.2`) | `error` | 타입 또는 `cflko/base`·템플릿 동사 격틀 불일치(열거형 수치 비교, 필드 타입 불일치, `Nat` 음수 리터럴, `변경`의 `으로/로` 누락 등). |
+| `CFL-E405` | Pass 4a (`v0.2`) | `error` | 단일 원자 서술 연쇄에서 동일 대상 `필드` 중복 갱신/유지. |
 | `CFL-E501` | 패키지 (`v0.2`) | `error` | 누락되거나 잘못된 `contract.yaml` 메타데이터, 미정의 템플릿 ID, 또는 패키지 간 `imports` 순환 의존성. |
-| `CFL-E502` | 템플릿 (`v0.2`) | `error` | 미등록 블록/선언 폼 태그(`용어정의` 오타 등), 필수 블록 바깥의 최상위 항목, 미바인딩 동사 어간(`설정`), `CLAUSE_ID` 누락. |
+| `CFL-E502` | Pass 4b (`v0.2`) | `error` | 미등록/비허용 블록·선언 태그(`용어정의` 오타, `glossary/v1` 내 `불변식` 등), 블록 바깥 최상위 항목, 순수 단언 블록 내 `Mutate` 동사(`변경`/`유지`) 사용, 미바인딩 동사(`설정`), `CLAUSE_ID` 누락. |
 | `CFL-E503` | 템플릿 (`v0.2`) | `error` | 템플릿 완결성 위반(`초기 상태`에서 선언된 `필드`의 구체 리터럴 등식 초기화 누락 또는 중복 초기화). |
 | `CFL-E504` | 평가 (`v0.2`) | `error` | 기저 조건 또는 규칙 일관성 위반(구체 `초기 상태`가 `불변식`을 위반하거나 정규화 동치 가드 `MUST` 규칙 충돌). |
 | `CFL-E601` | 에미터 (`v0.4`) | `error` | 대상 정형 검증 에미터가 `SpecIR` 계약의 필수 언어 Capability를 지원하지 않음. |
@@ -545,13 +549,16 @@ sequenceDiagram
 
 ---
 
-## 7. 다중 파일 계약 패키지와 폼 바인딩 및 템플릿 평가
+## 7. 다중 파일 계약 패키지와 Base 어휘집 및 템플릿 평가
 
 > **명세 등급:** `v0.2` 아키텍처 청사진 (`internal/types`, `internal/pkg`, `internal/template`, `internal/eval`)
 
-`v0.2`는 `1..N`개 `.cflko` 파일의 미바인딩 표면 AST를 타입과 완결성이 모두 검증된 **`EvaluatedContract`**로 변환합니다. `ast.Symbol` 식별자(`"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`, `"상태"`, `"필드"`, `"자연수"`, `"시스템"`, `"변경"`, `"유지"`, `"초과"`, `"이상"`)가 **계약서 템플릿** 아래에서 예약 특수 폼 의미를 부여받는 단계입니다.
+`v0.2`는 `1..N`개 `.cflko` 파일의 미바인딩 표면 AST를 타입과 완결성이 모두 검증된 **`EvaluatedContract`**로 변환합니다. 모든 계약서 템플릿이 기본 타입·수리 비교·심볼 선언·상태 변이를 매번 처음부터 정의하는 대신, `v0.2`는 Scheme의 표준 라이브러리 `(scheme base)`와 도메인 매크로 관계처럼 심볼 바인딩을 두 계층으로 분리합니다.
 
-### 다이어그램 7: 다중 파일 `ContractPackage` 통합 및 폼 평가 (`v0.2`)
+1. **`cflko/base` 선점 기본 어휘집 (`internal/types`):** 보편 원시 타입(`자연수`, `정수`, `불리언`, `문자열`), 수치 비교 서술(`초과`, `이상`, `이하`, `미만`), 코어 온톨로지 선언 폼(`용어 정의`, `상태`/`열거형`, `필드`), 코어 상태 변이 연산(`변경`, `유지`), 표준 순수 불변 단언 폼(`불변식 <CLAUSE_ID>:`)을 **재정의 불가능한(No-Shadowing) 전역 의미**로 선점합니다.
+2. **분기형 도메인 계약서 템플릿 (`internal/template` + `internal/eval`):** `cflko/base`를 자동 상속한 뒤 양식별 블록 구성, 블록별 효과 권한(`PureAssert` vs `Mutate`), 행위자 역할, 도메인 고유 동사, 완결성·일관성 규칙(`glossary/v1`, `state-machine/v1`, 향후 `api-contract/v1` 등)만 선언적으로 얹습니다.
+
+### 다이어그램 7: 다중 파일 `ContractPackage`, `cflko/base` 어휘집 및 템플릿 분기 (`v0.2`)
 
 ```mermaid
 flowchart TD
@@ -567,17 +574,24 @@ flowchart TD
     end
 
     UNI["패키지 로더 및 사전순 샤드 통합기 (internal/pkg)"]
-    FORM["템플릿 특수 폼, 타입 및 동사 격틀 바인더 (internal/template + types)"]
+    BASE["cflko/base 기본 어휘집 및 SymbolEnv 타입 검사기 (internal/types)"]
+    T_GLOS["glossary/v1 템플릿 (용어 정의 전용)"]
+    T_SM["state-machine/v1 템플릿 (초기 상태, 규칙, 시스템)"]
+    T_API["향후 api-contract/v1 템플릿 (입력/출력, 사전/사후 조건)"]
     EVAL["완결성 및 구체 기저 조건 평가기 (internal/eval)"]
     BND["EvaluatedContract (v0.3 Spec IR 로어링 준비 완료)"]
 
-    G1 -->|"비순환 imports DAG"| FORM
+    G1 -->|"비순환 imports DAG"| BASE
     F1 --> UNI
     F2 --> UNI
     F3 --> UNI
     F4 --> UNI
-    UNI --> FORM
-    FORM --> EVAL
+    UNI --> BASE
+    BASE --> T_GLOS
+    BASE --> T_SM
+    BASE -.->|"향후 분기"| T_API
+    T_GLOS --> BND
+    T_SM --> EVAL
     EVAL --> BND
 ```
 
@@ -590,23 +604,28 @@ flowchart TD
 2. **무의존성 `contract.yaml` 메타데이터 서브셋:**
    - 외부 런타임 의존성 0개 원칙을 유지하기 위해 `internal/pkg`는 `contract: <문자열>`, `template: <문자열>`, `imports:`(인라인 `[경로1, 경로2]` 또는 `- 경로` 목록 및 `#` 주석)만 지원하는 결정론적 행 단위 서브셋 파서를 내장합니다. 임포트 경로는 현재 `contract.yaml` 디렉터리 기준 상대 경로로 해석되며 비순환 DAG(`CFL-E501`, `SHA-256` 캐시)로 로드됩니다.
 
-### 특수 폼 바인딩, 동사 격틀, 완결성 및 결정 가능 기저 평가
+### `cflko/base` 선점 어휘 범위 vs 도메인 계약서 템플릿 고유 범위
 
-`state-machine/v1`(및 `glossary/v1`)에서 템플릿 평가기는 다음 4단계로 표면 AST 심볼을 검증합니다.
+모든 계약서 템플릿은 `cflko/base`를 자동 상속하며, **`cflko/base` 선점 심볼을 다른 의미나 상충하는 격틀로 재정의·섀도잉할 수 없습니다(`CFL-E401`)**:
 
-1. **특수 폼 블록 해석 (`CFL-E502`, `CFL-E202`):**
-   - 라벨형 `BlockNode` 태그 `"용어 정의"`, `"초기 상태"`, `"규칙"`, `"불변식"`을 바인딩합니다(`glossary/v1`은 `"용어 정의"`만 허용). `BlockNode` 바깥에 놓인 최상위 항목이나 미등록 블록 태그(예: 띄어쓰기 오타 `"용어정의"` 등)는 편집 거리 제안 힌트와 함께 `CFL-E502`를 보고합니다.
-   - `"규칙"`과 `"불변식"` 블록은 인간 검토와 `SpecIR`의 안정적 식별을 위해 반드시 대문자 `CLAUSE_ID`(`R1`, `I1`; 누락 시 `CFL-E502`)를 가져야 합니다.
-   - `"초기 상태"`와 `"불변식"`에서는 `MAY`/`SHOULD` 양태(`CFL-E202`) 및 `~하고` 연쇄(`CFL-E502`)를 거부합니다.
-2. **선언 태그 및 기본 타입 바인딩 (`CFL-E401`, `CFL-E402`):**
-   - 선언 태그 `"상태"`(`SetSpec` 필수)와 `"필드"`(타입 참조 필수), 내장 기본 타입 심볼 `"자연수"`(`Nat`)·`"정수"`(`Int`)·`"불리언"`(`Bool`)·`"문자열"`(`String`)을 바인딩해 임포트된 `glossary/v1` 심볼과 함께 `*types.SymbolEnv`에 등록합니다.
-   - 서로 다른 `상태` 열거형은 동일한 variant 이름(`` `대기` ``)을 공유할 수 있으며, 우변 `IDENT`는 `SymbolEnv`의 선언된 `필드` 테이블을 먼저 조회(`CFL-E404` 우선)한 뒤 좌변 필드 `상태` 타입의 variant 집합을 조회(`CFL-E403`)합니다.
-3. **서술 어휘 및 동사 격틀(Valency) 바인딩 (`CFL-E502`, `CFL-E404`, `CFL-E405`):**
-   - 조건 가드·`"초기 상태"`·`"불변식"`에서는 주어가 선언된 `필드`여야 하며, 동사 어간 `"초과"`(격틀: `을/를` 목적어 1개, 수치형)와 비교 명사 어간 `"이상"`·`"이하"`·`"미만"`(수치형) 및 부착 서술격(`==`, `!=`)만 허용합니다.
-   - `"규칙"`에서는 주어가 역할 심볼 `"시스템"`이어야 하며, 행위 어간 `"변경"`(격틀: `을/를` 대상 `필드` + `으로/로` 호환 타입 값)과 `"유지"`(격틀: `을/를` 대상 `필드` 단독, 방향어 없음)만 허용합니다. 미바인딩 동사(`"설정"`, `"반환"` 등)는 `CFL-E502`, 격틀 불일치는 `CFL-E404`, 동일 규칙 내 대상 필드 중복은 `CFL-E405`를 방출합니다.
-4. **구체 리터럴 완전 초기화 (`CFL-E503`) 및 SMT 없는 결정 가능 `Init ⊨ Inv`·충돌 평가 (`CFL-E504`):**
-   - `state-machine/v1` 패키지의 통합 `초기 상태`는 선언된 모든 `필드`를 정확히 1회씩 **구체 스칼라/열거형 리터럴 등식(`COP_MOD_POS` `==`)**으로 초기화해야 합니다(`CFL-E503`).
-   - 모든 필드의 초기 상태 $\sigma_0$가 유일한 구체 값으로 확정되므로, `internal/eval`은 SMT 솔버 없이 O(1)로 모든 `불변식`을 $\sigma_0$에 대입 평가(`Init ⊨ Inv`, 위반 시 `CFL-E504`)하고, `CondExpr`를 정규화(결합 `그리고`/`또는` 평탄화 및 교환 자식 정렬)해 동치 가드를 가진 두 `MUST` 규칙이 동일 필드를 서로 다른 값으로 갱신하는 충돌을 거부합니다(`CFL-E504`).
+| 계층 및 역할 | 선점 / 바인딩 어휘 | 고정 의미, 격틀 및 효과 규칙 |
+| :--- | :--- | :--- |
+| **`cflko/base` 기본 타입** *(전역 불변)* | `자연수`(`Nat`, $\ge 0$), `정수`(`Int`), `불리언`(`Bool`), `문자열`(`String`) | `types.NewBaseEnv()`에 사전 등록되어 모든 템플릿에서 재선언 없이 동일 의미로 사용. |
+| **`cflko/base` 비교 서술** *(전역, `EffectPureAssert`)* | 동사형: `초과`(`>`, `[을/를]`)<br/>명사형: `이상`(`>=`), `이하`(`<=`), `미만`(`<`)<br/>*(+ 부착 서술격 `==`, `!=`)* | 수치 도메인(`Nat`/`Int`)과 격틀을 `internal/types`에 한 번 고정하여 모든 템플릿의 `CondExpr`·단언문 타입 검사를 단일화(`CFL-E404`). |
+| **`cflko/base` 선언 코어** *(Scheme `define` 대응)* | 블록: `용어 정의`<br/>선언 태그: `상태`, `열거형`, `필드` | `*types.SymbolEnv` 구축 규칙 고정(`열거형`은 비상태기계 템플릿에서도 자연스럽게 읽히도록 제공하는 유한 집합 `{...}` 동의 태그). 서로 다른 열거형 간 variant 이름 공유 허용; 우변 `IDENT`는 선언된 `필드`(`CFL-E404`)를 먼저 조회한 뒤 좌변 열거형 variant(`CFL-E403`)를 조회. |
+| **`cflko/base` 변이 코어** *(Scheme `set!` 대응, `EffectMutate`)* | `변경`(`을/를` 대상 `필드` + `으로/로` 값 → `set`),<br/>`유지`(`을/를` 대상 `필드` → `keep`) | 격틀·타입 호환성(`CFL-E404`)·단일 절 내 대상 필드 중복 갱신 금지(`CFL-E405`)는 `cflko/base`가 선점하고, *어느 블록에서 `EffectMutate`를 허용할지*만 각 템플릿이 게이팅(`CFL-E502`). |
+| **`cflko/base` 표준 불변식 폼** *(선택 채택 블록, `EffectPureAssert`)* | `불변식 <CLAUSE_ID>:` | 순수 단언 의미(대문자 `CLAUSE_ID` 필수, `MAY`/`SHOULD` 금지 `CFL-E202`, `~하고` 연쇄 및 `EffectMutate` 동사 금지 `CFL-E502`)를 선점하며 템플릿별로 허용/필수 여부 선택. |
+| **도메인 템플릿 고유 어휘** *(템플릿별 분기)* | **`glossary/v1`:** `용어 정의`만 허용(`불변식` 및 `EffectMutate` 금지)<br/>**`state-machine/v1`:** `초기 상태`, `규칙 <CLAUSE_ID>:`, 기본 역할 주어 `시스템` 추가<br/>*(향후 **`api-contract/v1`**: `- 입력`/`- 출력`, `사전/사후 조건`, `반환` 추가)* | 양식별 블록 구성, 블록별 효과 게이트, 행위자 역할, 도메인 고유 동사, 완결성·일관성 의무를 정의(`CFL-E502`–`CFL-E504`). |
+
+### 2단 의미 검증 절차 (`cflko/base` → `state-machine/v1` 및 `glossary/v1`)
+
+1. **Pass 4a — `cflko/base` 선점 바인딩 및 `SymbolEnv` 타입 검사 (`internal/types`, `CFL-E401`–`CFL-E405`):**
+   - `types.NewBaseEnv()`를 루트로 하여 임포트된 `glossary/v1` 심볼을 부모 `*types.SymbolEnv`에 적재한 뒤, 현재 패키지의 `용어 정의` 선언(`상태`/`열거형`은 `SetSpec` 필수, `필드`는 유효한 타입 참조 필수; 중복 이름 및 `cflko/base` 섀도잉은 `CFL-E401`)을 등록합니다.
+   - 모든 `CondExpr` 가드, `cflko/base` 비교 서술(`초과`, `이상`, `이하`, `미만`, 서술격 `==`/`!=`), `cflko/base` 변이 서술(`변경`, `유지`)의 타입과 격틀을 검증하고 각 서술에 의미 효과(`EffectPureAssert` vs `EffectMutate`)를 태깅하며 동일 연쇄 내 대상 `필드` 중복을 거부합니다(`CFL-E405`).
+2. **Pass 4b — 도메인 템플릿 블록/효과 게이트 및 완결성 평가 (`internal/template` + `internal/eval`, `CFL-E202`, `CFL-E502`–`CFL-E504`):**
+   - **블록 및 효과 게이트 (`CFL-E502`, `CFL-E202`):** `BlockNode` 바깥의 최상위 항목과 미등록/비허용 블록 태그(`"용어정의"` 오타 시 편집 거리 제안 제공)를 거부하고, `"규칙"`·`"불변식"`의 대문자 `CLAUSE_ID`(`R1`, `I1`)를 강제하며, 순수 단언 블록(`"초기 상태"`, `"불변식"`) 내 `MAY`/`SHOULD`(`CFL-E202`) 및 `EffectMutate` 동사(`변경`/`유지`, `CFL-E502`) 사용을 차단하고 `state-machine/v1` `"규칙"`의 기본 행위자 역할 `"시스템"`을 검증합니다(미선언 역할 주어는 `CFL-E402`, `"설정"` 등 미바인딩 동사 어간은 `CFL-E502`).
+   - **구체 리터럴 완전 초기화 (`CFL-E503`):** `state-machine/v1` 패키지의 통합 `초기 상태`는 선언된 모든 `필드`를 정확히 1회씩 **구체 스칼라/열거형 리터럴 등식(`COP_MOD_POS` `==`)**으로 초기화해야 합니다.
+   - **SMT 없는 결정 가능 `Init ⊨ Inv` 및 가드 충돌 평가 (`CFL-E504`):** 유일한 구체 초기 상태 $\sigma_0$에 모든 `불변식`을 O(1)로 대입 평가(`Init ⊨ Inv`)하고, `CondExpr`를 정규화(결합 `그리고`/`또는` 평탄화 및 교환 자식 정렬)해 동치 가드를 가진 두 `MUST` 규칙이 동일 필드를 서로 다른 값으로 갱신하는 충돌을 거부합니다.
 
 ---
 
@@ -721,7 +740,7 @@ classDiagram
 
 ### 평가 완료 계약의 정규 Spec IR 로어링 규칙
 
-1. **임포트된 `glossary/v1` 타입 인라이닝(Monomorphization):** `glossary/v1` 패키지에서 임포트되어 계약의 `fields`가 참조하는 모든 `상태` 열거형은 원본 `.cflko` 파일 경로(`TypeDecl.span.file`)를 보존한 채 `SpecIR.types`에 인라이닝되며, 기여한 용어집 및 샤드 `.cflko` 경로 전체가 사전순 `SpecIR.source_files[]`에 기록되어 백엔드가 단일 IR 파일만으로 완전 동작합니다.
+1. **임포트된 `glossary/v1` 타입 인라이닝(Monomorphization):** `glossary/v1` 패키지에서 임포트되어 계약의 `fields`가 참조하는 모든 `상태`·`열거형` 선언은 원본 `.cflko` 파일 경로(`TypeDecl.span.file`)를 보존한 채 `SpecIR.types`(`kind: "state_enum"`)에 인라이닝되며, 기여한 용어집 및 샤드 `.cflko` 경로 전체가 사전순 `SpecIR.source_files[]`에 기록되어 백엔드가 단일 IR 파일만으로 완전 동작합니다.
 2. **타입 및 연산자 정규화:** `자연수` → `"Nat"`, `정수` → `"Int"`, `불리언` → `"Bool"`, `문자열` → `"String"`, `초과` → `">"`, `이상` → `">="`, `이하` → `"<="`, `미만` → `"<"`, 긍정 서술격 → `"=="`, 부정 서술격 → `"!="`, 부정 수치 단언 → `unary "not"`, `그리고` → `"and"`, `또는` → `"or"`.
 3. **불변식 이중 부정 금지:** `InvariantDecl.consequent`에 이미 부정 극성이 완전히 반영되어 있으므로 에미터는 `modality == "MUST_NOT"`일 때 추가 부정을 적용하지 않고 `antecedent => consequent`를 그대로 평가합니다.
 4. **규칙 종류·액션·Capability 및 빈 배열 직렬화:** `"MUST"`/`"MAY"` → `"transition"`, `"MUST_NOT"` → `"prohibition"`(`len(actions) == 1`), `"SHOULD"` → `"advisory"`; `"변경"` → `"set"`, `"유지"` → `"keep"`; 모든 빈 최상위 슬라이스는 `null`이 아닌 `[]`로 직렬화합니다.
@@ -1020,9 +1039,9 @@ cflko/
 │   ├── ast/                 # [v0.1] 미바인딩 표면 AST (FileAST, BlockNode, DeclNode, ClauseNode, Symbol)
 │   ├── parser/              # [v0.1] Pass 2 표면 린터 및 Pass 3 CFG 파서; [v0.3-ext] SPPF ParseForest
 │   ├── checker/             # [v0.1] 단일 .cflko 파일 Pass 1-3 표면 체커 오케스트레이터
-│   ├── types/               # [v0.2] SymbolEnv 주입형 심볼 및 식/절 타입 검사기
+│   ├── types/               # [v0.2] cflko/base 기본 어휘집 (BaseEnv, 타입, 비교, define/set!) 및 SymbolEnv 검사기
 │   ├── pkg/                 # [v0.2] ContractPackage 로더 (contract.yaml, *.cflko 샤드) 및 imports DAG
-│   ├── template/            # [v0.2] 특수 폼/동사 격틀 바인더 및 스키마 (state-machine/v1, glossary/v1)
+│   ├── template/            # [v0.2] cflko/base 기반 도메인 계약서 템플릿 분기 (glossary/v1, state-machine/v1)
 │   ├── eval/                # [v0.2] 구체 Go 평가기 (Init ⊨ Inv 기저 검증 및 정규화 가드 충돌 탐지)
 │   ├── ir/                  # [v0.3] EvaluatedContract -> 임포트 인라이닝 SpecIR v0.1.0 JSON 로어링
 │   └── emit/                # [v0.4] Capability 협상기, SHA-256 드리프트 검사기, 정형 에미터
@@ -1104,7 +1123,7 @@ type Emitter interface {
 
 | 언어 Capability | 유발 구문 | `LeanEmitter` (`--target lean4`) | `QuintEmitter` (`--target quint`) | `ContractTestEmitter` (`--target contracts`) |
 | :--- | :--- | :--- | :--- | :--- |
-| `state_enums` | `상태` `{ ... }` 열거형 선언 | 지원 (`inductive`) | 지원 (sum / variant 타입) | 지원 (타입 열거형 상수) |
+| `state_enums` | `상태` / `열거형` `{ ... }` 열거형 선언 | 지원 (`inductive`) | 지원 (sum / variant 타입) | 지원 (타입 열거형 상수) |
 | `numeric_cmp` | `자연수` / `정수` 필드 및 비교 | 지원 (`Nat` / `Int` 술어) | 지원 (`int` + `Nat >= 0` 가드) | 지원 (수치 단언) |
 | `state_machine` | `초기 상태`, `규칙` (`transition` / `prohibition`) | 지원 (`Init`, `Step` + 프레임, `ActionInv`) | 지원 (`action init`, `action step` + 프레임) | 지원 (전이 실행기 및 금지 검사) |
 | `invariants` | `불변식` (`MUST` / `MUST_NOT`) | 지원 (`def Inv : State → Prop` + 보존 정리) | 지원 (`val inv : bool` 상태 불변식) | 지원 (전이 후 불변식 단언 훅) |
