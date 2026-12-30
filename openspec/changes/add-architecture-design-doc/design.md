@@ -2,53 +2,41 @@
 
 ## Context
 
-`cflko` is in its pre-implementation specification phase (`README.md`, `LICENSE`, `.gitignore`). Through architectural review, three foundational design principles shape the specification:
+`cflko` is in its pre-implementation specification phase. Architectural review established four core principles:
 
-1. **Decouple Micro-Syntax (`cflko` Clause AST) from Macro-Structure (Contract Templates):**
-   - `cflko` core (`v0.1`) focuses strictly on extracting ```` ```cflko ```` islands from a Markdown file, enforcing unambiguous Korean lexical/CFG syntax, building reusable **Clause/Block Surface ASTs** (`Decl`, `CondExpr`, `Assertion`, `ModalActionChain`), and providing `SymbolEnv`-parameterized type-checking primitives (`internal/types`) plus JSON diagnostics (`cflko check --format json`, `cflko ast`).
-   - Macro-level contract structure—which slots are required, how operation/section scopes bind symbols, whether all state fields are initialized, and whether initial states satisfy invariants—is evaluated *after* AST construction by a **Contract Template Evaluator (`v0.2`)** rather than hardcoded into a premature v0.1 IR or a pre-lexer regex extractor.
-2. **Decouple Physical Markdown Files from Logical Contract Packages (`1..N` Document Unification):**
-   - Real specifications frequently split one logical contract across multiple files (e.g., `00-model.md`, `01-checkout.md`, `99-invariants.md`) or factor shared domain vocabulary into standalone glossary documents (`common/glossary.md`).
-   - Modeling evaluation around a **`ContractPackage`** (`1..N` files unified deterministically in lexicographical path order, where a single-file spec is simply `N = 1`) handles intra-contract document splitting cleanly, while dedicated templates (`glossary/v1`, `state-machine/v1`) and acyclic package `imports` handle cross-contract sharing.
-3. **Derive Canonical `SpecIR` (`v0.3`) from Evaluated Contract Packages:**
-   - Delaying `SpecIR` serialization until after Contract Template Evaluation ensures `SpecIR` (`template`, `source_files[]`, `types`, `fields`, `init`, `rules`, `invariants`) captures the complete, evaluated contract semantics required by `v0.4` formal emitters (`LeanEmitter`, `QuintEmitter`, `ContractTestEmitter`) without throwaway IR rewrites.
+1. **Unbound Surface AST (`v0.1`) vs. Template Form Binding (`v0.2`) — Inspired by Lisp Reader/Expander & Elixir Quoted AST:**
+   - Rather than hardcoding `state-machine/v1` keywords (`용어 정의`, `초기 상태`, `규칙`, `불변식`, `상태`, `필드`, `자연수`, `시스템`, `변경`, `유지`) into the `v0.1` lexer and EBNF grammar, `v0.1` fixes only **"Korean's structural parentheses"**: backtick operand delimiters (required to avoid morphological ambiguity such as `길`+`이면` vs. `길이`+`면` = `길이면`), punctuation (`:`, `-`, `{}`, `[]`, `,`, `.`), logical connectives (`만약`, `그리고`, `또는`), grammatical-role particles (`은/는/이/가`, `을/를`, `으로/로`), regular `하다`-verb and `이다/아니다`-copula inflectional/modal suffixes (`~하면`, `~하고`, `~해야 한다`, `~하지 않아야 한다`, `~할 수 있다`, `~하는 것을 권장한다`, plus non-modal `~한다`/`~이다` catch suffixes for `CFL-E201`), and the forbidden vague-word catalog (`CFL-E103`).
+   - Block headers (`BlockNode.Tag`), declaration tags (`DeclNode.Tag`), type names, unquoted role subjects, verb stems, and relation nouns parse as unreserved **`ast.Symbol`** identifiers in the **Unbound Surface AST**. They acquire reserved special-form semantics, verb valency rules, and `SymbolEnv` type bindings during **`v0.2` Contract Template Evaluation**—making `v0.1` completely closed to modification when new templates (`func-contract/v1`, `protocol/v1`) are added.
+2. **Right-Sized `v0.1` vs. `v0.2` Responsibility Split:**
+   - Because declaration forms (`용어 정의`, `상태`, `필드`) gain semantic meaning at the template evaluation stage, **`v0.1` stops cleanly at container extraction, lexical/modality linting, and Unbound Surface AST construction (`CFL-E0xx..E3xx`, `cflko extract`, `cflko ast`, syntax-level `cflko check`)**, while **`SymbolEnv` symbol/type checking (`CFL-E4xx`) and template evaluation (`CFL-E5xx`) live together in `v0.2`**.
+3. **Multi-Document `ContractPackage` Unification vs. Directory Scanning:**
+   - Explicit package markers (`contract.yaml` or matching YAML frontmatter `contract: <id>` parsed via a zero-dependency line-oriented metadata subset) unify `1..N` sharded `.md` files into a single `ContractPackage`, whereas unmarked directories in `cflko check <dir>` validate each `.md` file independently (`N = 1`) so test/doc folders never suffer false cross-file symbol collisions.
+4. **Self-Contained `SpecIR` (`v0.3`) and Explicit Frame Semantics (`v0.4`):**
+   - `internal/ir` monomorphizes imported `glossary/v1` `TypeDecl`s into `SpecIR.types` (recording contributing files in `source_files[]`), and `v0.4` emitters enforce implicit frame preservation (`s'.f = s.f` for unmentioned fields) plus `cflko emit --check` `SHA-256` drift verification.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Author a single, self-contained English technical specification (`docs/design.md`) with authentic Korean `cflko` examples covering both normative `v0.1` implementation blueprints and `v0.2`–`v0.4` architectural contracts.
-- Include eight GitHub-compatible inline ```` ```mermaid ```` diagrams (`flowchart`, `sequenceDiagram`, `classDiagram`) paired with byte-exact `SourceSpan` and Korean token-segmentation walkthroughs.
-- Specify reusable clause-level parser entrypoints (`ParseIsland`, `ParseDecls`, `ParseAssertions`, `ParseRules`) and `SymbolEnv`-injected type checking in `v0.1` so `v0.2` multi-document Contract Templates plug in with zero parser refactoring.
-- Align `README.md` with the `v0.1` (AST & diagnostics) → `v0.2` (Multi-doc Contract Packages & Template Evaluator) → `v0.3` (Spec IR & SPPF ambiguity candidates) → `v0.4` (Formal Emitters) roadmap.
+- Deliver synchronized English and Korean specifications (`docs/design.md`, `docs/design.ko.md`, `README.md`, `README.ko.md`) with eight GitHub-safe Mermaid diagrams, deterministic JSON schemas for `extract`/`ast`/`check`/`ir`, and byte-verified `SourceSpan` examples.
+- Provide clean package and issue boundaries so each implementation slice fits small, reviewable commits under 300 lines of non-test Go code.
 
 **Non-Goals:**
-- Implementing Go packages (`go.mod`, `cmd/cflko`, `internal/*`) in this documentation change.
-- Allowing arbitrary user-scripted template DSLs in `v0.2` (ship built-in formal templates `state-machine/v1` and `glossary/v1` first to prevent `N templates × M backends` combinatorial explosion).
-- Maintaining external compiled `.svg` diagram assets.
+- Implementing Go packages in this documentation change.
+- Allowing backtick-free domain operands (rejected due to Hangul copula boundary ambiguity such as `길이면`).
 
 ## Decisions
 
-### 1. Phased Roadmap: `AST Core (v0.1)` → `Contract Package & Template Evaluator (v0.2)` → `Spec IR (v0.3)` → `Formal Emitters (v0.4)`
+### 1. Terminology: "Unbound Surface AST" (`ast.Symbol`) Rather Than `Datum`
 
-- **Decision**: Scope `v0.1` to per-file extraction, lexical/modality linting, dual-entrypoint CFG AST parsing, `SymbolEnv`-injected type checking, `cflko check --format json`, and `cflko ast`. Place multi-file `ContractPackage` unification and Contract Template Evaluation in `v0.2`, canonical `SpecIR` lowering (plus optional SPPF ambiguity disambiguation) in `v0.3`, and capability-negotiated formal emitters in `v0.4`.
-- **Rationale**: Freezing `SpecIR` before defining Contract Templates risks an immediate breaking rewrite once multi-file packages, scoped operations, and completeness rules arrive. Building `AST → Template Evaluation → SpecIR` mirrors the true semantic dependency order while delivering the LLM self-repair loop immediately in `v0.1`.
+- **Decision**: Name the `v0.1` parse tree **Unbound Surface AST** (with unreserved form/verb identifiers named `ast.Symbol`), noting the Lisp `datum → special form` analogy in architectural rationale.
+- **Rationale**: `datum` implies homoiconic S-expression data values, whereas `cflko` parses structured Korean grammatical nodes (`BlockNode`, `DeclNode`, `ClauseNode`, `CondExpr`) akin to Elixir's Quoted/Surface AST or Rhombus's Unbound Syntax Tree.
 
-### 2. Dual-Entrypoint Clause AST and `SymbolEnv`-Injected Type Checker in `v0.1`
+### 2. Closed Inflectional Suffix Splitting Over Arbitrary Hangul Stems
 
-- **Decision**: Factor `internal/ast` around four composable primitives (`Decl`, `CondExpr`, `Assertion`, `ModalActionChain`), expose both labeled-block (`ParseIsland`) and slot-clause (`ParseDecls`, `ParseAssertions`, `ParseRules`) entrypoints on `internal/parser`, and pass an explicit `*types.SymbolEnv` into `internal/types` rather than embedding a global symbol table in the parser.
-- **Rationale**: Allows `v0.1` standalone files to validate with a default file-wide `SymbolEnv` while letting `v0.2`'s `TemplateEvaluator` construct hierarchical `SymbolEnv` scopes across multi-file packages and imported glossaries without modifying `v0.1` packages.
-
-### 3. Go-Package / CUE-Style Unification for Multi-Document Contracts (`v0.2`)
-
-- **Decision**: Separate **intra-contract document splitting** (multiple `.md` files in a `ContractPackage` merging their slot ASTs in lexicographical path order before template evaluation, reporting dual-file `SourceSpan` diagnostics on symbol/ID collisions) from **cross-contract symbol sharing** (`imports` of packages validated against `glossary/v1`).
-- **Rationale**: Directly solves the failure mode where splitting one large contract into `00-model.md`, `01-rules.md`, and `99-invariants.md` would fail per-file template slot checks, while treating a single `.md` file as an `N = 1` `ContractPackage` with zero configuration overhead.
-
-### 4. Canonical Single-Surface Korean Predicates and GitHub-Safe Mermaid Conventions
-
-- **Decision**: Preserve backtick identifier isolation, 3-rule contextual `NL` suppression (including standalone `#` comment collapsing), transitive `초과` (`을`/`를`) vs. nominal-copula `이상`/`이하`/`미만` separation, uniform `만약 [ ... ],` guards, `CFL-E205` prohibition of `MUST_NOT` multi-action chaining, and double-quoted HTML-free Mermaid labels.
-- **Rationale**: Guarantees 1-to-1 correspondence between human-audited Stage 3 Korean sentences and formal verification semantics while keeping all diagrams natively renderable on GitHub.
+- **Decision**: Segment clause-final predicates by matching the closed table of regular `하다`-verb and `이다/아니다`-copula modal/conditional/declarative suffixes and extracting the preceding Hangul stem as `ast.Symbol`.
+- **Rationale**: Sino-Korean `하다` verbs and `이다` copulas have zero irregular stem conjugations, enabling 100% deterministic NLP-free stem extraction, open template verb extensibility (`변경`, `유지`, `초과`, `반환`, `거부`), and unified `CFL-E201` diagnostics on declarative `~한다` endings (`변경한다`).
 
 ## Risks / Trade-offs
 
-- **[Template × Backend proliferation]** → Restrict `v0.2` to curated built-in templates (`state-machine/v1`, `glossary/v1`; later `func-contract/v1`) whose slots map deterministically to formal verification roles (`State`, `Init`, `Pre`, `Step`, `Inv`).
-- **[Cross-file ambiguity when a single Markdown file contains counterexamples]** → Support `ignore` and `slot=<name>` attributes on ```` ```cflko ```` opening fence info strings in `v0.1` (`FenceExtractor`) so illustrative counterexamples are cleanly excluded from package unification.
+- **[Form header typos pass `v0.1` syntax check]** → Caught deterministically in `v0.2` Form Binding (`CFL-E502`) with template-aware edit-distance hints (e.g., `"Unknown block form '용어정의' in template 'state-machine/v1'; did you mean '용어 정의'?"`).
+- **[SPPF ambiguity repair complexity]** → Decouple generalized Earley/SPPF chart parsing (`CFL-E302`) from the critical `v0.3` `SpecIR` lowering path as an orthogonal parser extension.
