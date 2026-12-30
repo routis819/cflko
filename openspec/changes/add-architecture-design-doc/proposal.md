@@ -2,29 +2,28 @@
 
 ## Why
 
-`cflko` outlines its core motivation and 4-stage human-in-the-loop workflow in `README.md`, but requires an implementation-grade architectural and language specification before writing Go code. In particular, real-world engineering specifications often span multiple Markdown documents and require structured contract completeness guarantees before lowering to formal verification IR. Separating **per-file `cflko` Clause/Block AST parsing (`v0.1`)** from **multi-document `ContractPackage` unification & Contract Template evaluation (`v0.2`)** and **downstream Typed Spec IR serialization (`v0.3`) / Formal Emitters (`v0.4`)** prevents premature IR coupling while keeping `cflko` core minimal and reusable.
+`cflko` requires an implementation-grade architectural and language specification before Go development begins. To keep `cflko` minimal, extensible across diverse contract templates, and natively capable of multi-document specifications, the architecture separates **template-neutral Korean Unbound Surface AST parsing (`v0.1`)**—where domain form names (`용어 정의`, `초기 상태`, `규칙`, `불변식`, `상태`, `필드`), type symbols (`자연수`), role subjects (`시스템`), and regular `하다` verb / relation stems (`변경`, `유지`, `초과`, `이상`) parse as unreserved `ast.Symbol` identifiers—from **Contract Template form binding, `SymbolEnv` type checking, and multi-document `ContractPackage` evaluation (`v0.2`)**, **Typed Spec IR serialization (`v0.3`)**, and **formal verification emitters (`v0.4`)**.
 
 ## What Changes
 
-- Author a unified English design document at `docs/design.md` (with authentic Korean `cflko` contract examples) establishing the v0.1–v0.4 layered architecture and normative v0.1 implementation blueprints.
-- Embed eight inline, GitHub-compatible ```` ```mermaid ```` diagrams directly inside `docs/design.md` (paired with byte-verified host-to-island coordinate and Korean token-segmentation callouts):
-  1. **4-Stage Workflow Pipeline** (`flowchart`): Brainstorm → Formalize (`cflko` AST & Template Check) → Review & Approve → Lower to Spec IR & Emitters.
-  2. **5-Layer System Architecture** (`flowchart`): Host container extractors → per-file `cflko` Clause/Block AST core (`v0.1`) → multi-document `ContractPackage` & Template Evaluator (`v0.2`) → canonical Typed Spec IR (`v0.3`) → capability-negotiated formal emitters (`v0.4`).
-  3. **Island Extraction & `SourceSpan` Mapping** (`flowchart` + byte-verified offset walkthrough): `FenceExtractor` mechanics (CommonMark §4.5 backtick guard, optional `ignore` / `slot=<name>` fence attributes, 0-island CLI handling, Unicode `SectionSlug`, and host coordinate translation).
-  4. **v0.1 Grammar & Reusable Clause AST Structure** (`flowchart` + annotated Korean token segmentation): Backtick identifiers, `#` comments with 3-rule contextual `NL` collapsing, signed `Int` literals, unquoted Hangul stem boundary scanning, canonical single-surface comparators/actions, `만약 [ ... ],` guards, RFC 2119 Korean modality table (`CFL-E205` single-action prohibition), and dual parser entrypoints (`ParseIsland` and clause-level `ParseDecls`/`ParseAssertions`/`ParseRules`).
-  5. **4-Pass Per-File Checker & `SymbolEnv`-Injected Type Checking** (`flowchart`): Pass 1 (`CFL-E1xx` lexical & forbidden words) → Pass 2 (`CFL-E2xx` modality, period, bracket & `MUST_NOT` chaining lint) → Pass 3 (`CFL-E3xx` block-recovering CFG parse uniqueness) → Pass 4 (`CFL-E4xx` `SymbolEnv`-parameterized symbol & type checker).
-  6. **Diagnostic Payload & LLM Self-Repair Loop** (`sequenceDiagram`): Deterministic `CheckReport` JSON (`valid`, `diagnostics`) driving automated LLM span repair.
-  7. **Multi-Document `ContractPackage` & Contract Template Evaluation (`v0.2`)** (`flowchart`): Unifying `1..N` Markdown files into a logical `ContractPackage` (intra-contract sharding) alongside cross-package `imports` (e.g., `glossary/v1`), evaluating slot conformance, scoped `SymbolEnv` bindings, total-initialization completeness (`CFL-E503`), and base-case `Init ⊨ Inv` evaluation (`CFL-E504`).
-  8. **Typed Spec IR Schema (`v0.3`) & Capability-Negotiated Emitters (`v0.4`)** (`classDiagram`): Lowering an evaluated `ContractPackage` (`template`, `source_files[]`, `init`, `rules` with `rule_kind` and `actions[]`, `invariants`) to canonical JSON Spec IR and negotiating language capabilities (`LeanEmitter`, `QuintEmitter`, `ContractTestEmitter`).
-- Synchronize `README.md` with the revised 4-milestone strategy (`v0.1` AST parser & JSON diagnostics → `v0.2` multi-document Contract Package & Template Evaluator → `v0.3` Typed Spec IR & parse-forest ambiguity candidates → `v0.4` formal emitters) and link `docs/design.md`.
+- Author a unified English specification at `docs/design.md` (paired with a synchronized Korean specification at `docs/design.ko.md`) with eight inline GitHub-compatible ```` ```mermaid ```` diagrams:
+  1. **4-Stage Workflow Pipeline** (`flowchart`): Brainstorm → Formalize (Unbound Surface AST & Template Eval) → Review & Approve → Lower to Spec IR & Emitters.
+  2. **5-Layer System Architecture** (`flowchart`): Host container extractors → template-neutral `cflko` Unbound Surface AST core (`v0.1`) → multi-document `ContractPackage`, Form Binder & Template Evaluator (`v0.2`) → canonical Typed Spec IR (`v0.3`) → capability-negotiated formal emitters (`v0.4`).
+  3. **Island Extraction & `SourceSpan` Mapping** (`flowchart` + byte-verified offset walkthrough): `FenceExtractor` mechanics (CommonMark §4.5 guard, `ignore` / `slot=<name>` fence attributes, 0-island CLI handling, Unicode `SectionSlug`, JSON dump schema, and host coordinate math).
+  4. **v0.1 Unbound Surface Grammar & Inflectional Spine** (`flowchart` + Korean token segmentation): Backtick operand isolation, `#` comments + 3-rule `NL` collapsing, signed `Int` literals, grammatical-role particles, closed regular `하다`/copula modal suffixes (including `~한다`/`~이다` declarative catch tokens for `CFL-E201`), and unified `BlockNode` / `DeclNode` / `ClauseNode` / `CondExpr` Surface AST JSON schema.
+  5. **v0.1 3-Pass Surface Checker vs. v0.2 Form & Type Evaluation Flow** (`flowchart`): Pass 1 (`CFL-E1xx` lexical & forbidden words) → Pass 2 (`CFL-E2xx` modality, declarative catch, period, bracket & `MUST_NOT` chaining lint) → Pass 3 (`CFL-E3xx` CFG parse uniqueness → Unbound Surface AST) → `v0.2` Pass 4 (`CFL-E4xx`/`E5xx` Template Form Binding, `SymbolEnv` type checking, completeness & base-case evaluation).
+  6. **Diagnostic Payload & LLM Self-Repair Loop** (`sequenceDiagram`): Deterministic `CheckReport` JSON (`valid`, `diagnostics` with cross-file `related` spans).
+  7. **Multi-Document `ContractPackage`, Form Binding & Template Evaluation (`v0.2`)** (`flowchart`): Explicit `contract.yaml` / frontmatter package detection, `1..N` shard unification, `glossary/v1` `imports` DAG, form/verb valency binding in `state-machine/v1`, concrete equality `init` completeness (`CFL-E503`), and Go `Init ⊨ Inv` & guard-conflict evaluation (`CFL-E504`).
+  8. **Typed Spec IR Schema (`v0.3`) & Formal Emitters (`v0.4`)** (`classDiagram`): Evaluated-contract lowering (including `glossary/v1` imported `TypeDecl` monomorphization), implicit frame preservation (`s'.f = s.f`), capability negotiation (`CFL-E601`), and `cflko emit --check` drift verification.
+- Synchronize `README.md` and `README.ko.md` with the revised 5-layer architecture and `v0.1`–`v0.4` roadmap.
 
 ## Capabilities
 
 ### New Capabilities
 
-None (`skip_specs: true` — architectural and normative design documentation only; runtime Go capabilities will follow in phased implementation changes).
+None (`skip_specs: true` — architectural and normative design documentation only).
 
 ## Impact
 
-- **Documentation**: Establishes `docs/design.md` and synchronized `README.md` as the authoritative baseline for phased GitHub implementation issues.
-- **Code & Dependencies**: No Go source code or external dependencies added in this documentation change.
+- **Documentation**: Establishes `docs/design.md`, `docs/design.ko.md`, `README.md`, and `README.ko.md` as the coherent baseline for phased implementation issues.
+- **Code & Dependencies**: No Go source code or external dependencies introduced in this change.
