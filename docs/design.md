@@ -264,10 +264,10 @@ Because Korean Hangul syllables occupy `3` UTF-8 bytes per `1` Unicode rune whil
      - Negative copula modals/conditionals: `이 아니어야 한다` | `가 아니어야 한다` (`COP_MOD_NEG`, `MUST_NOT`), `이 아니면` | `가 아니면` (`COP_COND_NEG`), `이 아니다` | `가 아니다` (`COP_DECL` → triggers Pass 2 `CFL-E201`).
      - Positive copula modals/conditionals: `이어야 한다` | `여야 한다` (`COP_MOD_POS`, `MUST`), `일 수 있다` (`COP_MOD_MAY`, `MAY`), `이면` | `면` (`COP_COND_POS`), `이다` (`COP_DECL` → triggers Pass 2 `CFL-E201`).
      - Grammatical-role particles: `으로` | `로` (`PART_DIR`), `이` | `가` (`PART_SUBJ`), `은` | `는` (`PART_TOPIC`), `을` | `를` (`PART_OBJ`), `와` | `과` (`PART_COM`).
-   - **Standalone Inflected Predicate Phrases (Non-Empty Hangul `<Stem>` + Closed Suffix):** Matched longest-first before falling back to plain `SYMBOL`:
-     - Verbal modal endings: `<Stem>해야 한다` (`V_MOD_MUST`), `<Stem>하지 않아야 한다` (`V_MOD_MUST_NOT`), `<Stem>할 수 있다` (`V_MOD_MAY`), `<Stem>하는 것을 권장한다` (`V_MOD_SHOULD`), and **non-modal declarative catch** `<Stem>한다` (`V_DECL`, carrying `Stem` so Pass 2 deterministically reports `CFL-E201` on `변경한다`, `반환한다`, etc. instead of Pass 1 `CFL-E104`).
-     - Verbal continuation & conditional endings: `<Stem>하고` (`V_CONT`), `<Stem>하면` (`V_COND`).
-     - Nominal-copula relation phrases (non-empty `<Stem>` such as `이상`, `이하`, `미만`): `<Stem>이 아니어야 한다` | `<Stem>가 아니어야 한다` (`NOM_MOD_NEG`), `<Stem>이어야 한다` | `<Stem>여야 한다` (`NOM_MOD_POS`), `<Stem>이면` (`NOM_COND`).
+   - **Standalone Inflected Predicate Phrases (Non-Empty Hangul `<Stem>` + Closed Suffix):**
+     - **Context-Guided `AfterValueExpr` Priority (Preventing Noun Collisions & `이하면` Ambiguity):** In the Section 5 EBNF, a standalone Hangul phrase immediately following an unattached `value_expr` token (`IDENT`, `INT_LIT`, `BOOL_LIT`, or `STR_LIT` with no trailing particle) occurs **exclusively** in the nominal-copula relation slot (`value_expr , NOM_*`), whereas `V_*` verbal predicates always follow a grammatical particle (`PART_*`) and type/header `SYMBOL`s follow `BOF`/`NL`/`DASH`/`COLON`/`SYMBOL`. Therefore:
+       1. **When immediately preceded by a `value_expr` token (`AfterValueExpr`):** Match the closed **`NOM_*` nominal-copula suffix table** longest-first *before* `V_*` verbal suffixes: `<Stem>(이|가) 아니어야 한다` (`NOM_MOD_NEG`), `<Stem>(이어야|여야) 한다` (`NOM_MOD_POS`), `<Stem>일 수 있다` (`NOM_MOD_MAY`), `<Stem>(이|가) 아니면` (`NOM_COND_NEG`), `<Stem>(이면|면)` (`NOM_COND_POS` — cleanly lexing `30 이하면` as `Stem: "이하"` rather than `V_COND` `"이" + "하면"`), and `<Stem>(이|가) 아니다` | `<Stem>이다` (`NOM_DECL` → triggers Pass 2 `CFL-E201`, e.g., `30 이상이다` / `30 이상이 아니다`).
+       2. **In all other positions:** Match verbal modal, declarative-catch, continuation, and conditional endings longest-first—`<Stem>해야 한다` (`V_MOD_MUST`), `<Stem>하지 않아야 한다` (`V_MOD_MUST_NOT`), `<Stem>할 수 있다` (`V_MOD_MAY`), `<Stem>하는 것을 권장한다` (`V_MOD_SHOULD`), **non-modal declarative catch** `<Stem>한다` (`V_DECL` → Pass 2 `CFL-E201`), `<Stem>하고` (`V_CONT`), `<Stem>하면` (`V_COND`)—followed by unambiguous multi-word `NOM_*` phrases (`<Stem>(이|가) 아니어야 한다`, `<Stem>(이어야|여야) 한다`, `<Stem>일 수 있다`, `<Stem>(이|가) 아니면`, `<Stem>(이|가) 아니다`) and `<Stem>이면` (`NOM_COND_POS`). Keeping single-word `<Stem>이다` and `<Stem>면` active only in `AfterValueExpr` prevents loanword or Sino-Korean nouns in headers and declarations (such as ``- 필드 `sensor`: 라이다`` or ``- 필드 `view`: 화면``) from suffering false suffix splits.
 5. **Unreserved Structural `SYMBOL`s and Role Subjects:**
    - Boolean literals `참` / `거짓` match `BOOL_LIT` (when followed by whitespace, punctuation, or an attached particle/copula suffix), and logical keywords `만약` (`KW_IF`), `그리고` (`KW_AND`), `또는` (`KW_OR`) match exact standalone words.
    - Any other standalone Hangul word (after passing the forbidden-word filter below) lexes as an unreserved `SYMBOL` (e.g., `용어`, `정의`, `초기`, `상태`, `규칙`, `불변식`, `필드`, `자연수`). When an unquoted Hangul word outside header/declaration contexts ends in `은`/`는`/`이`/`가` in subject position (e.g., `시스템은`, `서버는`), the scanner splits `<RoleSymbol> + PART_TOPIC/PART_SUBJ` (`SYMBOL("시스템")` + `PART_TOPIC("은")`); bare unquoted words in operand positions where `value_expr` or `:` is expected fail cleanly in Pass 3 (`CFL-E301` with a hint to wrap domain identifiers in backticks).
@@ -283,7 +283,7 @@ Because Korean Hangul syllables occupy `3` UTF-8 bytes per `1` Unicode rune whil
 | **Scalar Literals** | `INT_LIT`, `BOOL_LIT`, `STR_LIT` | `-?[0-9]+`, `참` \| `거짓`, `"[^"\r\n]*"` | Signed integer, boolean, and UTF-8 string constants |
 | **Role Particles** | `PART_SUBJ`, `PART_TOPIC`, `PART_OBJ`, `PART_DIR`, `PART_COM` | `이`\|`가`, `은`\|`는`, `을`\|`를`, `으로`\|`로`, `와`\|`과` | Grammatical case markers governing SOV argument slots |
 | **Verbal Inflections** | `V_COND`, `V_CONT`, `V_MOD_MUST`, `V_MOD_MUST_NOT`, `V_MOD_MAY`, `V_MOD_SHOULD`, `V_DECL` | `<Stem>하면`, `<Stem>하고`, `<Stem>해야 한다`, `<Stem>하지 않아야 한다`, `<Stem>할 수 있다`, `<Stem>하는 것을 권장한다`, `<Stem>한다` | Carries extracted `Stem` (`변경`, `유지`, `초과`, `반환`, ...) + modality |
-| **Nominal-Copula Inflections** | `NOM_COND`, `NOM_MOD_POS`, `NOM_MOD_NEG` | `<Stem>이면`, `<Stem>(이어야\|여야) 한다`, `<Stem>(이\|가) 아니어야 한다` | Carries extracted relation `Stem` (`이상`, `이하`, `미만`, ...) |
+| **Nominal-Copula Inflections** | `NOM_COND_POS`, `NOM_COND_NEG`, `NOM_MOD_POS`, `NOM_MOD_NEG`, `NOM_MOD_MAY`, `NOM_DECL` | `<Stem>(이면\|면)`, `<Stem>(이\|가) 아니면`, `<Stem>(이어야\|여야) 한다`, `<Stem>(이\|가) 아니어야 한다`, `<Stem>일 수 있다`, `<Stem>이다`\|`<Stem>(이\|가) 아니다` | Carries extracted relation `Stem` (`이상`, `이하`, `미만`, ...) + modality/polarity |
 | **Attached Copulas** | `COP_COND_POS`, `COP_COND_NEG`, `COP_MOD_POS`, `COP_MOD_NEG`, `COP_MOD_MAY`, `COP_DECL` | `이면`\|`면`, `(이\|가) 아니면`, `(이어야\|여야) 한다`, `(이\|가) 아니어야 한다`, `일 수 있다`, `이다`\|`(이\|가) 아니다` | Copula endings attached directly to preceding `value_expr` |
 | **Punctuation** | `COLON`, `DASH`, `LBRACE`, `RBRACE`, `LBRACK`, `RBRACK`, `COMMA`, `DOT`, `NL` | `:`, `-`, `{`, `}`, `[`, `]`, `,`, `.`, `\n` | Structural block, set, guard, and statement delimiters |
 
@@ -331,7 +331,7 @@ subj_part        = PART_SUBJ | PART_TOPIC ;
 pred_chain       = { cont_pred , [ subject_ref ] } , final_pred ;
 cont_pred        = verbal_args , V_CONT ;
 final_pred       = verbal_args , ( V_MOD_MUST | V_MOD_MUST_NOT | V_MOD_MAY | V_MOD_SHOULD | V_DECL )
-                 | value_expr  , ( NOM_MOD_POS | NOM_MOD_NEG )
+                 | value_expr  , ( NOM_MOD_POS | NOM_MOD_NEG | NOM_MOD_MAY | NOM_DECL )
                  | value_expr  , ( COP_MOD_POS | COP_MOD_NEG | COP_MOD_MAY | COP_DECL ) ;
 
 verbal_args      = [ value_expr , PART_OBJ ] , [ value_expr , PART_COM ] , [ value_expr , PART_DIR ] ;
@@ -345,7 +345,7 @@ disj_cond        = primary_cond , KW_OR  , primary_cond , { KW_OR  , primary_con
 
 atomic_cond      = subject_ref , cond_predicate ;
 cond_predicate   = verbal_args , V_COND
-                 | value_expr  , NOM_COND
+                 | value_expr  , ( NOM_COND_POS | NOM_COND_NEG )
                  | value_expr  , ( COP_COND_POS | COP_COND_NEG ) ;
 
 value_expr       = IDENT | scalar_lit ;
@@ -414,7 +414,7 @@ flowchart TD
 
     subgraph V01Surface["v0.1 Template-Neutral Surface Checker (Passes 1-3)"]
         P1["Pass 1: Lexer, # Comments, NL Collapse, Suffix Split & Forbidden Words (E1xx)"]
-        P2["Pass 2: Modality, V_DECL/COP_DECL Catch, Period, Brackets & E205 Chain Lint (E2xx)"]
+        P2["Pass 2: Modality, V_DECL/NOM_DECL/COP_DECL Catch, Period, Brackets & E205 Lint (E2xx)"]
         P3{"Pass 3: Block-Recovering Unbound Surface CFG Parser (E3xx)"}
     end
 
@@ -446,7 +446,7 @@ flowchart TD
 | `CFL-E102` | Pass 1 (`v0.1`) | `error` | Empty backtick identifier (```` `` ````). |
 | `CFL-E103` | Pass 1 (`v0.1`) | `error` | Forbidden vague, discretionary, or open-ended qualifier detected (`적절히`, `빠르게`, `등이`, `필요 시`, etc.). |
 | `CFL-E104` | Pass 1 (`v0.1`) | `error` | Unrecognized token character or malformed numeric/punctuation sequence. |
-| `CFL-E201` | Pass 2 (`v0.1`) | `error` | Clause ends with non-modal declarative token (`V_DECL` `<Stem>한다` or `COP_DECL` `~이다`/`~아니다`). |
+| `CFL-E201` | Pass 2 (`v0.1`) | `error` | Clause ends with non-modal declarative token (`V_DECL` `<Stem>한다`, `NOM_DECL` `<Stem>이다`/`<Stem>(이\|가) 아니다`, or `COP_DECL` `~이다`/`~아니다`). |
 | `CFL-E202` | Pass 4b (`v0.2`) | `error` | Pure assertion block (`불변식` in `cflko/base`, or `초기 상태` in `state-machine/v1`) uses permissive/advisory modality (`MAY` or `SHOULD`). |
 | `CFL-E203` | Pass 2 (`v0.1`) | `error` | Missing sentence-final period (`.`) terminating a clause statement. |
 | `CFL-E204` | Pass 2 (`v0.1`) | `error` | Unbalanced `{` / `}` or `[` / `]` delimiter inside a `.cflko` file. |
@@ -758,7 +758,7 @@ classDiagram
 ### Canonical Evaluated-Contract-to-IR Lowering Rules
 
 1. **Imported `glossary/v1` Type Monomorphization:** Any `상태` or `열거형` enum imported from a `glossary/v1` package and referenced by the contract's `fields` is inlined into `SpecIR.types` as `kind: "state_enum"` (retaining its originating `.cflko` glossary file in `TypeDecl.span.file`, and including all contributing glossary and shard `.cflko` paths in lexicographically sorted `SpecIR.source_files[]`) so downstream verifiers consume a single self-contained IR artifact.
-2. **Primitive Type & Operator Normalization:** `자연수` → `"Nat"`, `정수` → `"Int"`, `불리언` → `"Bool"`, `문자열` → `"String"`; `초과` → `">"`, `이상` → `">="`, `이하` → `"<="`, `미만` → `"<"`, positive copula → `"=="`, negative copula → `"!="`, negative numeric assertions → `unary` `"not"` wrapping positive `binary` comparison, `그리고` → `"and"`, `또는` → `"or"`.
+2. **Primitive Type & Operator Normalization:** `자연수` → `"Nat"`, `정수` → `"Int"`, `불리언` → `"Bool"`, `문자열` → `"String"`; `초과` → `">"`, `이상` → `">="`, `이하` → `"<="`, `미만` → `"<"`, positive copula → `"=="`, negative copula → `"!="`, negative numeric conditions and assertions (`NOM_COND_NEG` / `NOM_MOD_NEG`) → `unary` `"not"` wrapping positive `binary` comparison, `그리고` → `"and"`, `또는` → `"or"`.
 3. **No Double Negation on Invariants:** `InvariantDecl.consequent` encodes the full assertion polarity (`"!="` or `unary` `"not"`); emitters MUST evaluate `antecedent => consequent` directly without applying a second negation when `modality == "MUST_NOT"`.
 4. **Rule Kind, Action Union & Language Capabilities:** `"MUST"`/`"MAY"` → `rule_kind: "transition"`, `"MUST_NOT"` → `"prohibition"` (`len(actions) == 1`), `"SHOULD"` → `"advisory"`; `"변경"` → `Action{kind: "set"}`, `"유지"` → `Action{kind: "keep"}`; `required_capabilities` sorts exercised tags (`"state_enums"`, `"numeric_cmp"`, `"state_machine"`, `"invariants"`, `"modal_may"`, `"modal_should"`, `"unbounded_string"`), and empty top-level slices serialize as `[]` (never `null`).
 
